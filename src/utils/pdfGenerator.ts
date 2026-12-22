@@ -12,6 +12,10 @@ import {
   ADDIMPREZ_FOOTER_GRAPHIC_BASE64,
   ADDIMPREZ_WATERMARK_BASE64,
   ADDIMPREZ_LOGO_PATH,
+  ADDIMPREZ_ICON_PHONE_BASE64,
+  ADDIMPREZ_ICON_MAIL_BASE64,
+  ADDIMPREZ_ICON_INSTAGRAM_BASE64,
+  ADDIMPREZ_ICON_LOCATION_BASE64,
 } from '../assets/brandingData';
 
 // Helper to draw dotted horizontal line in jsPDF
@@ -28,8 +32,61 @@ function drawDottedLine(
   }
 }
 
-// Runtime logo cache so replacing /public/assets/company-logo.png in GitHub updates PDFs automatically
+// Runtime logo & Ubuntu font caches so PDFs use genuine Ubuntu TTF & live GitHub logo
 let cachedRuntimeLogo: string | null = null;
+let cachedUbuntuFonts: { regular: string; medium: string; bold: string } | null = null;
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function fetchFontBase64(url: string): Promise<string> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch font ${url}`);
+  const buf = await res.arrayBuffer();
+  return arrayBufferToBase64(buf);
+}
+
+async function ensureUbuntuFontsLoaded(): Promise<boolean> {
+  if (cachedUbuntuFonts) return true;
+  if (typeof window === 'undefined' || !window.fetch) return false;
+  try {
+    const [regular, medium, bold] = await Promise.all([
+      fetchFontBase64('/assets/fonts/Ubuntu-Regular.ttf'),
+      fetchFontBase64('/assets/fonts/Ubuntu-Medium.ttf'),
+      fetchFontBase64('/assets/fonts/Ubuntu-Bold.ttf'),
+    ]);
+    cachedUbuntuFonts = { regular, medium, bold };
+    return true;
+  } catch (err) {
+    console.warn('Could not load Ubuntu TTF fonts for PDF, falling back to Helvetica:', err);
+    return false;
+  }
+}
+
+function registerUbuntuFonts(pdf: jsPDF): string {
+  if (!cachedUbuntuFonts) return 'helvetica';
+  try {
+    pdf.addFileToVFS('Ubuntu-Regular.ttf', cachedUbuntuFonts.regular);
+    pdf.addFont('Ubuntu-Regular.ttf', 'Ubuntu', 'normal');
+    pdf.addFileToVFS('Ubuntu-Bold.ttf', cachedUbuntuFonts.bold);
+    pdf.addFont('Ubuntu-Bold.ttf', 'Ubuntu', 'bold');
+    pdf.addFileToVFS('Ubuntu-Medium.ttf', cachedUbuntuFonts.medium);
+    pdf.addFont('Ubuntu-Medium.ttf', 'Ubuntu', 'medium');
+    pdf.setFont('Ubuntu', 'normal');
+    return 'Ubuntu';
+  } catch (err) {
+    console.warn('Failed to register Ubuntu fonts in jsPDF:', err);
+    return 'helvetica';
+  }
+}
+
 async function getLiveLogoBase64(): Promise<string> {
   if (cachedRuntimeLogo) return cachedRuntimeLogo;
   if (typeof window === 'undefined' || !window.fetch) return ADDIMPREZ_LOGO_BASE64;
@@ -67,6 +124,9 @@ export function generateBillPdf(
     unit: 'mm',
     format: 'a4',
   });
+
+  // Register genuine Ubuntu font when loaded (falls back gracefully to helvetica if sync pre-load)
+  const fontFamily = registerUbuntuFonts(pdf);
 
   const effectiveType: DocumentType = overrideDocType || doc.documentType;
   const isCashBill = effectiveType === 'CASH_BILL';
@@ -152,7 +212,7 @@ export function generateBillPdf(
 
   // Badge Title Text
   pdf.setTextColor(255, 255, 255);
-  pdf.setFont('helvetica', 'bold');
+  pdf.setFont(fontFamily, 'bold');
   pdf.setFontSize(12);
   pdf.text(badgeTitle, badgeX + badgeW / 2, badgeY + 5.2, { align: 'center' });
 
@@ -164,82 +224,66 @@ export function generateBillPdf(
   const dateStr = formatLetterpadDate(doc.date) || '';
 
   // Date row
-  pdf.setFont('helvetica', 'normal');
+  pdf.setFont(fontFamily, 'normal');
   pdf.text('Date', metaLabelX, badgeY + 14.5);
-  pdf.setFont('helvetica', 'bold');
+  pdf.setFont(fontFamily, 'bold');
   pdf.text(':', metaLabelX + 10, badgeY + 14.5);
   drawDottedLine(pdf, metaValStartX, rightEdge, badgeY + 15.2);
   if (dateStr) {
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(fontFamily, 'bold');
     pdf.text(dateStr, (metaValStartX + rightEdge) / 2, badgeY + 14.0, { align: 'center' });
   }
 
   // Bill No row
-  pdf.setFont('helvetica', 'normal');
+  pdf.setFont(fontFamily, 'normal');
   pdf.text('Bill No', metaLabelX, badgeY + 21.0);
-  pdf.setFont('helvetica', 'bold');
+  pdf.setFont(fontFamily, 'bold');
   pdf.text(':', metaLabelX + 10, badgeY + 21.0);
   drawDottedLine(pdf, metaValStartX, rightEdge, badgeY + 21.7);
   if (doc.documentNumber) {
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(fontFamily, 'bold');
     pdf.text(doc.documentNumber, (metaValStartX + rightEdge) / 2, badgeY + 20.5, { align: 'center' });
   }
 
-  // Middle-Right: Contact Info Stack with tiny colored square icons
-  const iconSize = 3.6;
-  const iconX = badgeX - 9.5;
+  // Middle-Right: Contact Info Stack with authentic original PNG icons
+  const iconSize = 3.8;
+  const iconX = badgeX - 9.7;
   const textRightX = iconX - 1.8;
 
   pdf.setTextColor(dark[0], dark[1], dark[2]);
-  pdf.setFont('helvetica', 'normal');
+  pdf.setFont(fontFamily, 'normal');
   pdf.setFontSize(7.5);
   pdf.text(contactPerson, textRightX, y + 3.2, { align: 'right' });
 
-  // Phone row (Blue square)
-  pdf.setFont('helvetica', 'bold');
+  // Phone row (Blue square + original handset icon)
+  pdf.setFont(fontFamily, 'bold');
   pdf.setFontSize(8.2);
   pdf.text(phoneNumber, textRightX, y + 7.6, { align: 'right' });
-  pdf.setFillColor(blue[0], blue[1], blue[2]);
-  pdf.roundedRect(iconX, y + 4.8, iconSize, iconSize, 0.4, 0.4, 'F');
-  pdf.setTextColor(255, 255, 255);
-  pdf.setFontSize(5.5);
-  pdf.text('P', iconX + iconSize / 2, y + 7.4, { align: 'center' });
+  pdf.addImage(ADDIMPREZ_ICON_PHONE_BASE64, 'PNG', iconX, y + 4.7, iconSize, iconSize);
 
-  // Email row (Yellow square)
+  // Email row (Yellow square + original envelope icon)
   pdf.setTextColor(dark[0], dark[1], dark[2]);
-  pdf.setFont('helvetica', 'normal');
+  pdf.setFont(fontFamily, 'normal');
   pdf.setFontSize(7.5);
   pdf.text(emailAddress, textRightX, y + 12.1, { align: 'right' });
-  pdf.setFillColor(yellow[0], yellow[1], yellow[2]);
-  pdf.roundedRect(iconX, y + 9.3, iconSize, iconSize, 0.4, 0.4, 'F');
-  pdf.setTextColor(255, 255, 255);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(5.5);
-  pdf.text('M', iconX + iconSize / 2, y + 11.9, { align: 'center' });
+  pdf.addImage(ADDIMPREZ_ICON_MAIL_BASE64, 'PNG', iconX, y + 9.2, iconSize, iconSize);
 
-  // Instagram row (Red square)
+  // Instagram row (Red square + original Instagram camera icon)
   pdf.setTextColor(dark[0], dark[1], dark[2]);
-  pdf.setFont('helvetica', 'normal');
+  pdf.setFont(fontFamily, 'normal');
   pdf.setFontSize(7.5);
   pdf.text(instagramHandle, textRightX, y + 16.5, { align: 'right' });
-  pdf.setFillColor(red[0], red[1], red[2]);
-  pdf.roundedRect(iconX, y + 13.7, iconSize, iconSize, 0.4, 0.4, 'F');
-  pdf.setDrawColor(255, 255, 255);
-  pdf.setLineWidth(0.3);
-  pdf.circle(iconX + iconSize / 2, y + 13.7 + iconSize / 2, 0.85, 'S');
+  pdf.addImage(ADDIMPREZ_ICON_INSTAGRAM_BASE64, 'PNG', iconX, y + 13.7, iconSize, iconSize);
 
-  // Address row (Dark square)
+  // Address row (Dark square + original location pin icon)
   pdf.setTextColor(dark[0], dark[1], dark[2]);
-  pdf.setFont('helvetica', 'normal');
+  pdf.setFont(fontFamily, 'normal');
   pdf.setFontSize(7.3);
   pdf.text(addressLine1, textRightX, y + 20.6, { align: 'right' });
   if (addressLine2) {
     pdf.text(addressLine2, textRightX, y + 23.8, { align: 'right' });
   }
-  pdf.setFillColor(dark[0], dark[1], dark[2]);
-  pdf.roundedRect(iconX, y + 18.8, iconSize, iconSize, 0.4, 0.4, 'F');
-  pdf.setFillColor(255, 255, 255);
-  pdf.circle(iconX + iconSize / 2, y + 20.3, 0.75, 'F');
+  pdf.addImage(ADDIMPREZ_ICON_LOCATION_BASE64, 'PNG', iconX, y + 18.8, iconSize, iconSize);
 
   y += 28;
 
@@ -258,19 +302,19 @@ export function generateBillPdf(
 
   // ===================== 3. CONSIGNEE M/s LINE =====================
   pdf.setTextColor(dark[0], dark[1], dark[2]);
-  pdf.setFont('helvetica', 'bold');
+  pdf.setFont(fontFamily, 'bold');
   pdf.setFontSize(9.5);
   pdf.text('Consignee M/s', margin, y);
   const nameStartX = margin + 27;
   drawDottedLine(pdf, nameStartX, rightEdge, y + 0.6, 1.25);
   if (doc.customerName) {
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(fontFamily, 'bold');
     pdf.setFontSize(12);
     pdf.text(doc.customerName, nameStartX + 3, y - 0.8);
   }
   y += 4.5;
   if (doc.customerMobile || doc.customerAddress || (doc.gstEnabled && doc.customerGst)) {
-    pdf.setFont('helvetica', 'normal');
+    pdf.setFont(fontFamily, 'normal');
     pdf.setFontSize(7.2);
     pdf.setTextColor(95, 95, 100);
     const metaParts: string[] = [];
@@ -354,12 +398,14 @@ export function generateBillPdf(
   const totalDataRows = Math.max(rows.length, minRows);
   const bodyHeight = totalDataRows * rowH;
 
-  // Draw Centered Watermark inside Table Body FIRST so text and gridlines sit cleanly on top
+  // Draw Centered Light Watermark inside Table Body FIRST so text and gridlines sit cleanly on top
   try {
-    const wmSize = 95;
-    const wmX = pageWidth / 2 - wmSize / 2;
-    const wmY = tableStartY + tableHeaderH + (bodyHeight - wmSize) / 2;
-    pdf.addImage(ADDIMPREZ_WATERMARK_BASE64, 'PNG', wmX, wmY, wmSize, wmSize);
+    const wmW = 62;
+    const wmH = wmW * (516 / 524); // exact aspect ratio of tightly trimmed emblem
+    // Optical offset compensates for the tilted triangle shape so the emblem feels dead-center
+    const wmX = margin + (contentWidth - wmW) / 2 - wmW * 0.055;
+    const wmY = tableStartY + tableHeaderH + (bodyHeight - wmH) / 2 + wmH * 0.05;
+    pdf.addImage(ADDIMPREZ_WATERMARK_BASE64, 'PNG', wmX, wmY, wmW, wmH);
   } catch {
     // skip if image missing
   }
@@ -371,7 +417,7 @@ export function generateBillPdf(
   pdf.rect(margin, y, contentWidth, tableHeaderH, 'FD');
 
   pdf.setTextColor(dark[0], dark[1], dark[2]);
-  pdf.setFont('helvetica', 'bold');
+  pdf.setFont(fontFamily, 'bold');
   pdf.setFontSize(8.8);
 
   const headers = hasGst
@@ -395,15 +441,15 @@ export function generateBillPdf(
     if (r < rows.length) {
       const row = rows[r];
       pdf.setTextColor(dark[0], dark[1], dark[2]);
-      pdf.setFont('helvetica', 'bold');
+      pdf.setFont(fontFamily, 'bold');
 
       if (hasGst) {
         pdf.text(row.sno, colX[0] + cW[0] / 2, y + 5.7, { align: 'center' });
         const dTxt = row.desc.length > 40 ? row.desc.substring(0, 38) + '..' : row.desc;
         pdf.text(dTxt, colX[1] + 2.5, y + 5.7);
-        pdf.setFont('helvetica', 'normal');
+        pdf.setFont(fontFamily, 'normal');
         pdf.text(row.hsn, colX[2] + cW[2] / 2, y + 5.7, { align: 'center' });
-        pdf.setFont('helvetica', 'bold');
+        pdf.setFont(fontFamily, 'bold');
         pdf.text(row.sqft, colX[3] + cW[3] / 2, y + 5.7, { align: 'center' });
         pdf.text(row.qty, colX[4] + cW[4] / 2, y + 5.7, { align: 'center' });
         pdf.text(row.price, colX[5] + cW[5] / 2, y + 5.7, { align: 'center' });
@@ -429,7 +475,7 @@ export function generateBillPdf(
     }
     const labelCol = cW.length - 2;
     const amtCol = cW.length - 1;
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(fontFamily, 'bold');
     pdf.setFontSize(8.2);
     pdf.text('Discount', colX[labelCol] + cW[labelCol] / 2, y + 5.5, { align: 'center' });
     pdf.text(`-${formatIndianNumber(doc.discountAmount)}`, colX[amtCol] + cW[amtCol] - 3, y + 5.5, { align: 'right' });
@@ -447,7 +493,7 @@ export function generateBillPdf(
     for (let i = 0; i < cW.length; i++) {
       pdf.rect(colX[i], y, cW[i], gstRowH, 'S');
     }
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(fontFamily, 'bold');
     pdf.setFontSize(8.5);
     pdf.text(`CGST (${halfGstPct}%)`, colX[labelCol] + cW[labelCol] / 2, y + 5.6, { align: 'center' });
     pdf.text(halfGstAmt, colX[amtCol] + cW[amtCol] - 3, y + 5.6, { align: 'right' });
@@ -457,7 +503,7 @@ export function generateBillPdf(
     for (let i = 0; i < cW.length; i++) {
       pdf.rect(colX[i], y, cW[i], gstRowH, 'S');
     }
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(fontFamily, 'bold');
     pdf.setFontSize(8.5);
     pdf.text(`SGST (${halfGstPct}%)`, colX[labelCol] + cW[labelCol] / 2, y + 5.6, { align: 'center' });
     pdf.text(halfGstAmt, colX[amtCol] + cW[amtCol] - 3, y + 5.6, { align: 'right' });
@@ -472,7 +518,7 @@ export function generateBillPdf(
   pdf.rect(colX[lastIdx], y, cW[lastIdx], totalRowH, 'S');
 
   pdf.setTextColor(dark[0], dark[1], dark[2]);
-  pdf.setFont('helvetica', 'bold');
+  pdf.setFont(fontFamily, 'bold');
   pdf.setFontSize(10.5);
   pdf.text('Total', colX[lastIdx] - 5, y + 7.8, { align: 'right' });
 
@@ -485,28 +531,26 @@ export function generateBillPdf(
   // ===================== 5. AMOUNT IN WORDS & FOR ADDIMPREZ =====================
   if (isCashBill || isInvoice) {
     y += 10;
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(fontFamily, 'bold');
     pdf.setFontSize(9.2);
     pdf.setTextColor(dark[0], dark[1], dark[2]);
     pdf.text('Amount In Words', margin, y);
     drawDottedLine(pdf, margin + 30, rightEdge, y + 0.6, 1.25);
 
-    pdf.setFont('helvetica', 'normal');
+    pdf.setFont(fontFamily, 'normal');
     pdf.setFontSize(8.5);
     pdf.text(numberToIndianWords(doc.grandTotal), margin + 33, y - 0.8);
 
     y += 12;
-    pdf.setFont('helvetica', 'normal');
+    pdf.setFont(fontFamily, 'normal');
     pdf.setFontSize(13.5);
     const forText = 'For ';
     const brandText = 'addimprez';
-    const brandW = pdf.getTextWidth(brandText);
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(fontFamily, 'bold');
     const boldBrandW = pdf.getTextWidth(brandText);
     pdf.text(brandText, rightEdge, y, { align: 'right' });
-    pdf.setFont('helvetica', 'normal');
+    pdf.setFont(fontFamily, 'normal');
     pdf.text(forText, rightEdge - boldBrandW, y, { align: 'right' });
-    void brandW;
   }
 
   // ===================== 5.5 OPTIONAL SHOWCASE IMAGE =====================
@@ -517,7 +561,7 @@ export function generateBillPdf(
       if (y + imgHeight + 8 < pageHeight - 40) {
         y += 6;
         pdf.setFontSize(7);
-        pdf.setFont('helvetica', 'bold');
+        pdf.setFont(fontFamily, 'bold');
         pdf.setTextColor(100, 100, 100);
         pdf.text('DESIGN REFERENCE & PRODUCT SHOWCASE:', margin, y + 2.5);
         pdf.addImage(doc.showcaseImage, 'JPEG', margin, y + 4, imgWidth, imgHeight);
@@ -545,7 +589,7 @@ export function generateBillPdf(
   pdf.rect(barX, barY, barW, barH, 'F');
 
   pdf.setTextColor(dark[0], dark[1], dark[2]);
-  pdf.setFont('helvetica', 'bold');
+  pdf.setFont(fontFamily, 'bold');
   pdf.setFontSize(7.6);
   pdf.text(
     'Designing | Printing | Branding | Led Sign | Stickers | Cards | Stamps',
@@ -567,7 +611,10 @@ export async function downloadBillPdf(
 ): Promise<{ success: boolean; message: string }> {
   const effectiveType = overrideDocType || doc.documentType;
   try {
-    const liveLogo = await getLiveLogoBase64();
+    const [liveLogo] = await Promise.all([
+      getLiveLogoBase64(),
+      ensureUbuntuFontsLoaded(),
+    ]);
     const pdf = generateBillPdf(doc, settings, liveLogo, effectiveType);
     const cleanNum = doc.documentNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
     const fileName = `${cleanNum}_${effectiveType.toLowerCase()}.pdf`;
@@ -690,7 +737,10 @@ export async function getPdfBlobUrlAsync(
   settings: BusinessSettings,
   overrideDocType?: DocumentType
 ): Promise<string> {
-  const liveLogo = await getLiveLogoBase64();
+  const [liveLogo] = await Promise.all([
+    getLiveLogoBase64(),
+    ensureUbuntuFontsLoaded(),
+  ]);
   const pdf = generateBillPdf(doc, settings, liveLogo, overrideDocType);
   const blob = pdf.output('blob');
   return URL.createObjectURL(blob);
@@ -701,7 +751,10 @@ export async function openPdfInNewTab(
   settings: BusinessSettings,
   overrideDocType?: DocumentType
 ): Promise<void> {
-  const liveLogo = await getLiveLogoBase64();
+  const [liveLogo] = await Promise.all([
+    getLiveLogoBase64(),
+    ensureUbuntuFontsLoaded(),
+  ]);
   const pdf = generateBillPdf(doc, settings, liveLogo, overrideDocType);
   const blob = pdf.output('blob');
   const url = URL.createObjectURL(blob);
@@ -721,7 +774,10 @@ export async function printBillPdf(
   const effectiveType = overrideDocType || doc.documentType;
   try {
     if (Capacitor.isNativePlatform()) {
-      const liveLogo = await getLiveLogoBase64();
+      const [liveLogo] = await Promise.all([
+        getLiveLogoBase64(),
+        ensureUbuntuFontsLoaded(),
+      ]);
       const pdf = generateBillPdf(doc, settings, liveLogo, effectiveType);
       const cleanNum = doc.documentNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
       const fileName = `${cleanNum}_${effectiveType.toLowerCase()}.pdf`;
@@ -765,7 +821,10 @@ export async function shareBillPdfFile(
 ): Promise<boolean> {
   const effectiveType = overrideDocType || doc.documentType;
   try {
-    const liveLogo = await getLiveLogoBase64();
+    const [liveLogo] = await Promise.all([
+      getLiveLogoBase64(),
+      ensureUbuntuFontsLoaded(),
+    ]);
     const pdf = generateBillPdf(doc, settings, liveLogo, effectiveType);
     const cleanNum = doc.documentNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
     const fileName = `${cleanNum}_${effectiveType.toLowerCase()}.pdf`;

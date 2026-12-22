@@ -1,5 +1,4 @@
 import React from 'react';
-import { Phone, Mail, MapPin, Instagram } from 'lucide-react';
 import { BillDocument, BusinessSettings } from '../types';
 import { numberToIndianWords } from '../utils/calculations';
 
@@ -181,34 +180,42 @@ export const LetterpadBillView: React.FC<LetterpadBillViewProps> = ({
               <div className="font-medium pr-[22px]">{contactPerson}</div>
 
               <div className="flex items-center justify-end gap-1.5">
-                <span className="font-extrabold tracking-wide text-[11.5px]">{phoneNumber}</span>
-                <span className="w-[16px] h-[16px] rounded-[2px] bg-[#2a68b1] text-white flex items-center justify-center shrink-0">
-                  <Phone size={10} strokeWidth={2.6} />
-                </span>
+                <span className="font-bold tracking-wide text-[11.5px]">{phoneNumber}</span>
+                <img
+                  src="/assets/icons/icon-phone.png"
+                  alt="Phone"
+                  className="w-[16px] h-[16px] rounded-[2px] shrink-0 object-contain"
+                />
               </div>
 
               <div className="flex items-center justify-end gap-1.5">
-                <span className="font-medium">{emailAddress}</span>
-                <span className="w-[16px] h-[16px] rounded-[2px] bg-[#fac900] text-white flex items-center justify-center shrink-0">
-                  <Mail size={10} strokeWidth={2.6} />
-                </span>
+                <span className="font-normal">{emailAddress}</span>
+                <img
+                  src="/assets/icons/icon-mail.png"
+                  alt="Email"
+                  className="w-[16px] h-[16px] rounded-[2px] shrink-0 object-contain"
+                />
               </div>
 
               <div className="flex items-center justify-end gap-1.5">
-                <span className="font-medium">{instagramHandle}</span>
-                <span className="w-[16px] h-[16px] rounded-[2px] bg-[#e21e44] text-white flex items-center justify-center shrink-0">
-                  <Instagram size={10} strokeWidth={2.6} />
-                </span>
+                <span className="font-normal">{instagramHandle}</span>
+                <img
+                  src="/assets/icons/icon-instagram.png"
+                  alt="Instagram"
+                  className="w-[16px] h-[16px] rounded-[2px] shrink-0 object-contain"
+                />
               </div>
 
               <div className="flex items-start justify-end gap-1.5 pt-0.5">
-                <div className="font-medium leading-tight">
+                <div className="font-normal leading-tight">
                   <div>{addressLine1}</div>
                   {addressLine2 && <div>{addressLine2}</div>}
                 </div>
-                <span className="w-[16px] h-[16px] rounded-[2px] bg-[#28282a] text-white flex items-center justify-center shrink-0 mt-0.5">
-                  <MapPin size={10} strokeWidth={2.6} />
-                </span>
+                <img
+                  src="/assets/icons/icon-location.png"
+                  alt="Location"
+                  className="w-[16px] h-[16px] rounded-[2px] shrink-0 object-contain mt-0.5"
+                />
               </div>
             </div>
 
@@ -434,15 +441,17 @@ export const LetterpadBillView: React.FC<LetterpadBillViewProps> = ({
             </tbody>
           </table>
 
-          {/* Centered Emblem Watermark overlaid softly behind the transparent table cells */}
+          {/* Centered Light Emblem Watermark overlaid softly behind the transparent table cells */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-[44px] bottom-[56px] flex items-center justify-center overflow-hidden z-0"
+            className={`pointer-events-none absolute inset-x-0 top-[42px] ${
+              hasGst ? 'bottom-[118px]' : hasDiscount ? 'bottom-[82px]' : 'bottom-[48px]'
+            } flex items-center justify-center overflow-hidden z-0`}
           >
             <img
               src={watermarkSrc}
               alt=""
-              className="w-[340px] sm:w-[400px] h-auto object-contain select-none"
+              className="w-[215px] sm:w-[235px] h-auto object-contain select-none -translate-x-[5%] translate-y-[5%]"
             />
           </div>
         </div>
