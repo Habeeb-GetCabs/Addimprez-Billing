@@ -15,9 +15,10 @@ import {
   AlertTriangle,
   ArrowRight,
   IndianRupee,
-  Check
+  Check,
+  Banknote
 } from 'lucide-react';
-import { BillDocument, BusinessSettings, QuotationStatus } from '../types';
+import { BillDocument, BusinessSettings, DocumentType, QuotationStatus } from '../types';
 import { formatCurrency, formatDate } from '../utils/calculations';
 import { WhatsAppShareModal } from './WhatsAppShareModal';
 
@@ -25,7 +26,7 @@ interface DocumentListViewProps {
   documents: BillDocument[];
   settings: BusinessSettings;
   onSelectDocument: (doc: BillDocument) => void;
-  onNewDocument: (type: 'QUOTATION' | 'INVOICE') => void;
+  onNewDocument: (type: DocumentType) => void;
   onDeleteDocument: (docId: string) => void;
   onUpdateDocument?: (doc: BillDocument) => void;
   onConvertToInvoice?: (quotation: BillDocument) => void;
@@ -132,8 +133,8 @@ export function DocumentListView({
     return true;
   });
 
-  // All Bills / Invoices
-  const allBills = documents.filter(d => d.documentType === 'INVOICE');
+  // All Bills (Invoices & Cash Bills)
+  const allBills = documents.filter(d => d.documentType === 'INVOICE' || d.documentType === 'CASH_BILL');
   const paidBills = allBills.filter(b => b.isPaid || b.balanceDue <= 0);
   const unpaidBills = allBills.filter(b => !b.isPaid && b.balanceDue > 0);
 
@@ -209,13 +210,22 @@ export function DocumentListView({
                   Earnings & Outstanding Revenue
                 </h3>
               </div>
-              <button
-                onClick={() => onNewDocument('INVOICE')}
-                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-xs"
-              >
-                <Plus size={14} />
-                <span>+ New Bill</span>
-              </button>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  onClick={() => onNewDocument('CASH_BILL')}
+                  className="px-2.5 py-1.5 bg-[#e21e44] hover:bg-rose-600 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-xs cursor-pointer"
+                >
+                  <Banknote size={14} />
+                  <span>+ Cash Bill</span>
+                </button>
+                <button
+                  onClick={() => onNewDocument('INVOICE')}
+                  className="px-2.5 py-1.5 bg-[#2a68b1] hover:bg-blue-600 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-xs cursor-pointer"
+                >
+                  <Plus size={14} />
+                  <span>+ Invoice</span>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
@@ -344,8 +354,19 @@ export function DocumentListView({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-extrabold text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                          <span className={`font-extrabold text-xs px-2 py-0.5 rounded-md border ${
+                            bill.documentType === 'CASH_BILL'
+                              ? 'text-rose-700 bg-rose-50 border-rose-200'
+                              : 'text-blue-700 bg-blue-50 border-blue-200'
+                          }`}>
                             {bill.documentNumber}
+                          </span>
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${
+                            bill.documentType === 'CASH_BILL'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-blue-100 text-blue-800'
+                          }`}>
+                            {bill.documentType === 'CASH_BILL' ? 'CASH BILL' : 'INVOICE'}
                           </span>
 
                           {/* Payment Status Badge (Requirement #15) */}

@@ -37,7 +37,7 @@ export function SettingsAndBackup({
       ...formData,
       businessName: 'addimprez',
       tagline: 'create the dreams...',
-      logoUrl: '/assets/addimprez-logo.png'
+      logoUrl: '/assets/company-logo.png'
     });
     setSaveSuccessMessage(true);
     setTimeout(() => setSaveSuccessMessage(false), 3000);
@@ -148,28 +148,25 @@ export function SettingsAndBackup({
             </div>
 
             {/* Official Branding Visual Card */}
-            <div className="bg-slate-900 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 border border-slate-800">
+            <div className="bg-white rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-2 border-slate-200">
               <div className="flex items-center gap-3">
                 <img
-                  src="/assets/addimprez-logo-white.svg"
+                  src="/assets/company-logo.png"
                   alt="addimprez - create the dreams..."
-                  className="h-12 sm:h-14 w-auto object-contain"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = '/assets/addimprez-logo.png';
-                  }}
+                  className="h-14 sm:h-16 w-auto max-w-[260px] object-contain"
                 />
               </div>
-              <div className="text-right text-[11px] text-slate-400">
-                <p className="font-bold text-slate-200">addimprez</p>
-                <p className="text-[#00a2e8] italic">create the dreams...</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Applied to all Quotations & Bills</p>
+              <div className="text-center sm:text-right text-[11px] text-slate-600">
+                <p className="font-bold text-slate-900">addimprez</p>
+                <p className="text-[#2a68b1] italic font-semibold">create the dreams...</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">Quotations • Cash Bills • Invoices</p>
               </div>
             </div>
 
             <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-start gap-2">
               <span className="text-slate-400 font-bold select-none">ℹ️</span>
               <p>
-                The official company logo, brand name (<strong className="text-slate-800">addimprez</strong>), and tagline are permanently locked per official brand guidelines and will be automatically applied to all quotation and bill headers, PDFs, previews, and images.
+                Official logo file path for GitHub: <code className="bg-slate-200 text-slate-900 px-1.5 py-0.5 rounded font-mono text-[10.5px]">public/assets/company-logo.png</code>. Replacing that file in your GitHub repository updates the logo on all Quotations, Cash Bills, Invoices, previews, PDFs, and printouts automatically.
               </p>
             </div>
 
@@ -201,11 +198,24 @@ export function SettingsAndBackup({
 
             <div className="border-t border-slate-100 pt-2">
               <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 mb-2">
-                Editable Shop Contact & Address
+                Editable Header Contact &amp; Address
               </h4>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Contact Person Name
+                </label>
+                <input
+                  type="text"
+                  value={formData.contactPerson || ''}
+                  onChange={e => setFormData({ ...formData, contactPerson: e.target.value })}
+                  placeholder="Abdulla Nowfal.M"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Contact Phone / WhatsApp
@@ -226,6 +236,19 @@ export function SettingsAndBackup({
                   type="email"
                   value={formData.email || ''}
                   onChange={e => setFormData({ ...formData, email: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Instagram Handle
+                </label>
+                <input
+                  type="text"
+                  value={formData.instagram || ''}
+                  onChange={e => setFormData({ ...formData, instagram: e.target.value })}
+                  placeholder="addimprez"
                   className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
@@ -347,7 +370,7 @@ export function SettingsAndBackup({
             </h3>
 
             {/* Prefix formats */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Quote Prefix
@@ -356,6 +379,19 @@ export function SettingsAndBackup({
                   type="text"
                   value={formData.quotationPrefix}
                   onChange={e => setFormData({ ...formData, quotationPrefix: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs uppercase font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Cash Bill Prefix
+                </label>
+                <input
+                  type="text"
+                  value={formData.cashBillPrefix || ''}
+                  onChange={e => setFormData({ ...formData, cashBillPrefix: e.target.value })}
+                  placeholder="Optional"
                   className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs uppercase font-bold"
                 />
               </div>
@@ -372,7 +408,7 @@ export function SettingsAndBackup({
                 />
               </div>
 
-              <div className="col-span-2 sm:col-span-1">
+              <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Default GST %
                 </label>

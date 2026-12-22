@@ -1,12 +1,15 @@
 import React from 'react';
-import { Phone, Mail, MapPin, Globe } from 'lucide-react';
+import { Phone, Mail, MapPin, Instagram } from 'lucide-react';
 import { BillDocument, BusinessSettings } from '../types';
+import { numberToIndianWords } from '../utils/calculations';
 
 interface LetterpadBillViewProps {
   document: BillDocument;
   settings: BusinessSettings;
   className?: string;
   isPrintOnly?: boolean;
+  /** Optional override to preview the same document under a different type */
+  previewDocType?: 'QUOTATION' | 'CASH_BILL' | 'INVOICE';
 }
 
 // Helper to format Indian currency without decimals if whole number
@@ -16,7 +19,14 @@ export function formatIndianNumber(num: number): string {
   return new Intl.NumberFormat('en-IN').format(rounded);
 }
 
-// Helper to format date like 23.06.26 (DD.MM.YY) or 23.06.2026
+// Helper to format Sqft nicely (e.g. 48 or 7.5)
+function formatSqft(num: number): string {
+  if (!num || isNaN(num)) return '-';
+  const rounded = Math.round(num * 100) / 100;
+  return String(rounded);
+}
+
+// Helper to format date like 10.11.2026 (DD.MM.YYYY)
 export function formatLetterpadDate(dateStr?: string): string {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -27,399 +37,491 @@ export function formatLetterpadDate(dateStr?: string): string {
   return `${day}.${month}.${year}`;
 }
 
+export function getDocumentTypeTitle(docType: BillDocument['documentType']): string {
+  if (docType === 'CASH_BILL') return 'CASH BILL';
+  if (docType === 'INVOICE') return 'INVOICE';
+  return 'Quotation';
+}
+
 export const LetterpadBillView: React.FC<LetterpadBillViewProps> = ({
   document: doc,
   settings,
   className = '',
-  isPrintOnly = false,
+  previewDocType,
 }) => {
-  const isInvoice = doc.documentType === 'INVOICE';
+  const effectiveType = previewDocType || doc.documentType;
+  const isQuotation = effectiveType === 'QUOTATION';
+  const isCashBill = effectiveType === 'CASH_BILL';
+  const isInvoice = effectiveType === 'INVOICE';
+  const badgeTitle = getDocumentTypeTitle(effectiveType);
 
-  // Permanent Locked addimprez Brand Identity
-  const brandName = 'addimprez';
-  const tagline = 'create the dreams...';
-  const phoneNumbers = '95 6666 4663, 95 6632 9666';
-  const emailAddress = 'addimprez.cbe@gmail.com';
-  const addressLine1 = '286, D.B Road, R.S Puram,';
-  const addressLine2 = 'Coimbatore - 641 002.';
-  const websiteUrl = 'www.addimprez.com';
+  // Company Identity (Logo file is permanently referenced from /public/assets/company-logo.png
+  // so replacing that file in GitHub updates the logo everywhere automatically.)
+  const logoSrc = '/assets/company-logo.png';
+  const footerGraphicSrc = '/assets/footer-products.png';
+  const watermarkSrc = '/assets/addimprez-watermark.png';
 
-  // Format total as 1,80,500/-
+  // Contact details from settings with exact template defaults
+  const contactPerson = settings.contactPerson || 'Abdulla Nowfal.M';
+  const phoneNumber = settings.phone || '9566 664 663';
+  const emailAddress = settings.email || 'addimprez@gmail.com';
+  const instagramHandle = settings.instagram || 'addimprez';
+  const rawAddress = settings.address || '58/1, K.G Layout, Ukkadam, Coimbatore - 23.';
+
+  // Split address nicely into two lines if comma present after Layout
+  let addressLine1 = rawAddress;
+  let addressLine2 = '';
+  const layoutIdx = rawAddress.indexOf('Layout,');
+  if (layoutIdx >= 0) {
+    addressLine1 = rawAddress.slice(0, layoutIdx + 7).trim();
+    addressLine2 = rawAddress.slice(layoutIdx + 7).trim();
+  } else {
+    const parts = rawAddress.split(',');
+    if (parts.length >= 3) {
+      addressLine1 = parts.slice(0, 2).join(',').trim() + ',';
+      addressLine2 = parts.slice(2).join(',').trim();
+    }
+  }
+
+  // Format total as 13,364/-
   const formattedGrandTotal = `${formatIndianNumber(doc.grandTotal)}/-`;
-
-  // Default terms matching uploaded reference
-  const termsList = (doc.termsAndConditions && doc.termsAndConditions.length > 0)
-    ? doc.termsAndConditions
-    : [
-        '* Scaffolding Customer Risk',
-        '* Vehicle Rent Customer Risk',
-        '* Designing Charge Separate.',
-        '* Installation Charge Separate.',
-        '* 80% Advance Before Work Starts.',
-        '* Amount May Be Varied For Some Critical Works.',
-        '* MS Work Price Per Kg Cannot Be Mention Until We Finish The Work'
-      ];
-
+  const amountInWords = numberToIndianWords(doc.grandTotal);
   const hasGst = doc.gstEnabled;
+  const hasDiscount = (doc.discountAmount || 0) > 0;
+  const halfGstPct = doc.gstPercentage ? doc.gstPercentage / 2 : 9;
+
+  // Build table rows from items + additional charges
+  type RowData = {
+    sno: string;
+    description: string;
+    hsn: string;
+    sqft: string;
+    qty: string;
+    price: string;
+    amount: string;
+  };
+
+  const rows: RowData[] = [];
+
+  doc.items.forEach((item, idx) => {
+    let descriptionText = item.productName;
+    if (item.calculationType === 'AREA' && item.width && item.height) {
+      descriptionText = `${item.width} x ${item.height} - Feet - ${item.productName}`;
+    } else if (item.calculationType === 'PACKAGE') {
+      const packageUnits = item.packageSize
+        ? `${formatIndianNumber(item.packageSize)} ${item.packageUnit || 'Flyers'}`
+        : '';
+      descriptionText = packageUnits
+        ? `${item.productName} (1 pkg = ${packageUnits})`
+        : item.productName;
+    }
+
+    const hasArea = item.calculationType === 'AREA' && item.area > 0;
+    const sqftDisplay = hasArea ? formatSqft(item.area) : '-';
+
+    let qtyDisplay = `${item.quantity || 1}`;
+    if (item.calculationType === 'PACKAGE') {
+      qtyDisplay = item.quantity === 1 ? '1 Pkg' : `${item.quantity} Pkgs`;
+    } else if (item.calculationType === 'AREA') {
+      qtyDisplay = item.quantity && item.quantity > 1 ? String(item.quantity) : '-';
+    }
+
+    rows.push({
+      sno: String(idx + 1),
+      description: descriptionText,
+      hsn: item.hsnCode || '998314',
+      sqft: sqftDisplay,
+      qty: qtyDisplay,
+      price: formatIndianNumber(item.rate),
+      amount: formatIndianNumber(item.amount),
+    });
+  });
+
+  if (doc.additionalCharges && doc.additionalCharges.length > 0) {
+    doc.additionalCharges.forEach((chg, cIdx) => {
+      rows.push({
+        sno: String(doc.items.length + cIdx + 1),
+        description: chg.label,
+        hsn: '-',
+        sqft: '-',
+        qty: '-',
+        price: '-',
+        amount: formatIndianNumber(chg.amount),
+      });
+    });
+  }
+
+  // Pad blank ruled rows to match the exact computer-bill look (min 12–13 rows)
+  const targetMinRows = hasGst ? 11 : 12;
+  const blankRowCount = Math.max(0, targetMinRows - rows.length);
 
   return (
     <div
       id="letterpad-bill-container"
-      className={`relative bg-white text-slate-900 w-full max-w-[820px] mx-auto rounded-xl shadow-xs border border-slate-200 print:border-none print:shadow-none print:rounded-none p-5 sm:p-8 md:p-10 font-sans overflow-hidden ${className}`}
-      style={{ minHeight: '1080px' }}
+      className={`relative bg-white text-[#1e1e1e] w-full max-w-[820px] mx-auto rounded-lg shadow-sm border border-slate-200 print:border-none print:shadow-none print:rounded-none px-6 sm:px-9 md:px-11 pt-6 sm:pt-8 pb-5 sm:pb-7 font-sans flex flex-col justify-between overflow-hidden ${className}`}
+      style={{ minHeight: '1120px' }}
     >
-      {/* ===================== 1. DIAGONAL WATERMARK ===================== */}
-      {/* Official addimprez watermark embedded behind content */}
-      <div 
-        aria-hidden="true" 
-        className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center select-none overflow-hidden"
-      >
-        <div className="transform -rotate-[32deg] text-slate-900/[0.04] print:text-slate-900/[0.055] font-black text-6xl sm:text-7xl md:text-8xl tracking-[0.25em] uppercase whitespace-nowrap">
-          ADDIMPREZ
-        </div>
-      </div>
-
-      {/* Main Letterpad Content */}
-      <div className="relative z-10">
-        {/* ===================== 2. TOP HEADER ===================== */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-2">
-          {/* Left Side: Contact Information with Cyan Outline Icons & Bracket */}
-          <div className="space-y-1.5 text-xs sm:text-[13px] text-slate-800 font-bold max-w-sm">
-            {/* Phone */}
-            <div className="flex items-center gap-2">
-              <div className="text-[#00a2e8] shrink-0">
-                <Phone size={15} strokeWidth={2.4} />
-              </div>
-              <span className="tracking-wide">{phoneNumbers}</span>
-            </div>
-
-            {/* Email */}
-            <div className="flex items-center gap-2">
-              <div className="text-[#00a2e8] shrink-0">
-                <Mail size={15} strokeWidth={2.4} />
-              </div>
-              <span className="tracking-wide lowercase">{emailAddress}</span>
-            </div>
-
-            {/* Address with Curly Brace Decor */}
-            <div className="flex items-start gap-2 pt-0.5">
-              <div className="text-[#00a2e8] shrink-0 mt-0.5">
-                <MapPin size={15} strokeWidth={2.4} />
-              </div>
-              <div className="flex items-center gap-1.5 leading-snug">
-                <div>
-                  <p>{addressLine1}</p>
-                  <p>{addressLine2}</p>
-                </div>
-                <span className="text-[#00a2e8] text-2xl font-light select-none">{'}'}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Side: Official addimprez Brand & Mosaic Emblem */}
-          <div className="text-right sm:self-start flex flex-col items-end shrink-0">
-            <img 
-              src="/assets/addimprez-logo.png" 
-              srcSet="/assets/addimprez-logo.png 1x, /assets/addimprez-logo@2x.png 2x"
-              alt="addimprez - create the dreams..." 
-              className="h-16 sm:h-20 w-auto max-w-[280px] sm:max-w-[340px] object-contain select-none"
+      {/* ==================== TOP & BODY ==================== */}
+      <div className="relative z-10 flex-1 flex flex-col">
+        {/* ---------- 1. TOP HEADER (Logo | Contact Stack | Tri-Color Badge) ---------- */}
+        <div className="flex flex-col sm:flex-row justify-between items-start gap-4 pb-3">
+          {/* Left: Official addimprez Logo (exact uploaded file, replaceable at /public/assets/company-logo.png) */}
+          <div className="shrink-0 pt-1">
+            <img
+              src={logoSrc}
+              alt="addimprez - create the dreams..."
+              className="h-[68px] sm:h-[82px] w-auto max-w-[290px] sm:max-w-[330px] object-contain select-none"
             />
           </div>
-        </div>
 
-        {/* ===================== 3. TOP BLUE LINE ===================== */}
-        <div className="w-full h-1 bg-[#00a2e8] rounded-full my-3" />
+          {/* Right Group: Contact Info + Document Title Badge */}
+          <div className="flex items-start justify-between sm:justify-end gap-4 sm:gap-5 w-full sm:w-auto">
+            {/* Middle-Right: Contact Info with Colored Square Icons */}
+            <div className="text-right text-[10.5px] sm:text-[11px] leading-[1.35] text-[#28282a] space-y-1 shrink-0">
+              <div className="font-medium pr-[22px]">{contactPerson}</div>
 
-        {/* ===================== 4. CUSTOMER & DATE BAR ===================== */}
-        <div className="flex justify-between items-center py-2 px-0.5">
-          <div>
-            <h2 className="text-base sm:text-lg font-black tracking-wider uppercase text-slate-900">
-              {doc.customerName ? doc.customerName.toUpperCase() : 'THE MAPLE WAFFLE - BANGALORE'}
-            </h2>
-            {doc.customerMobile && (
-              <p className="text-xs text-slate-600 font-medium">
-                Ph: {doc.customerMobile}
-                {doc.customerAddress ? ` | ${doc.customerAddress}` : ''}
-              </p>
-            )}
-            {hasGst && doc.customerGst && (
-              <p className="text-[11px] text-slate-600 font-semibold mt-0.5">
-                GSTIN: <span className="font-bold text-slate-800">{doc.customerGst}</span>
-              </p>
-            )}
-          </div>
-          <div className="text-right">
-            <span className="text-sm sm:text-base font-black text-slate-900 tracking-wide">
-              {formatLetterpadDate(doc.date) || '23.06.2026'}
-            </span>
-            <div className="text-[10px] text-slate-500 font-bold tracking-wider uppercase">
-              {isInvoice ? `INV #${doc.documentNumber}` : `QT #${doc.documentNumber}`}
-            </div>
-          </div>
-        </div>
+              <div className="flex items-center justify-end gap-1.5">
+                <span className="font-extrabold tracking-wide text-[11.5px]">{phoneNumber}</span>
+                <span className="w-[16px] h-[16px] rounded-[2px] bg-[#2a68b1] text-white flex items-center justify-center shrink-0">
+                  <Phone size={10} strokeWidth={2.6} />
+                </span>
+              </div>
 
-        {/* ===================== 5. TABLE SECTION ===================== */}
-        <div className="w-full mt-2 mb-4 space-y-1.5">
-          {/* Table Header: Dark Charcoal Brown Rounded Pills */}
-          {hasGst ? (
-            /* GST Version with HSN and GST info */
-            <div className="grid grid-cols-12 gap-1 sm:gap-1.5 text-white text-[11px] font-bold text-center select-none">
-              <div className="col-span-1 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center">
-                <span>S.No</span>
+              <div className="flex items-center justify-end gap-1.5">
+                <span className="font-medium">{emailAddress}</span>
+                <span className="w-[16px] h-[16px] rounded-[2px] bg-[#fac900] text-white flex items-center justify-center shrink-0">
+                  <Mail size={10} strokeWidth={2.6} />
+                </span>
               </div>
-              <div className="col-span-4 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center tracking-wider">
-                <span>DESCRIPTION</span>
+
+              <div className="flex items-center justify-end gap-1.5">
+                <span className="font-medium">{instagramHandle}</span>
+                <span className="w-[16px] h-[16px] rounded-[2px] bg-[#e21e44] text-white flex items-center justify-center shrink-0">
+                  <Instagram size={10} strokeWidth={2.6} />
+                </span>
               </div>
-              <div className="col-span-1 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center">
-                <span>HSN</span>
-              </div>
-              <div className="col-span-2 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center leading-tight">
-                <span>Total Sqft</span>
-              </div>
-              <div className="col-span-1 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center">
-                <span>Qty</span>
-              </div>
-              <div className="col-span-1 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center">
-                <span>Price</span>
-              </div>
-              <div className="col-span-2 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center">
-                <span>Amount</span>
+
+              <div className="flex items-start justify-end gap-1.5 pt-0.5">
+                <div className="font-medium leading-tight">
+                  <div>{addressLine1}</div>
+                  {addressLine2 && <div>{addressLine2}</div>}
+                </div>
+                <span className="w-[16px] h-[16px] rounded-[2px] bg-[#28282a] text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <MapPin size={10} strokeWidth={2.6} />
+                </span>
               </div>
             </div>
-          ) : (
-            /* Clean Non-GST Version matching uploaded reference image */
-            <div className="grid grid-cols-12 gap-1.5 sm:gap-2 text-white text-xs font-bold text-center select-none">
-              <div className="col-span-1 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center">
-                <span>S.No</span>
-              </div>
-              <div className="col-span-5 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center tracking-wider">
-                <span>DESCRIPTION</span>
-              </div>
-              <div className="col-span-2 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center leading-tight">
-                <span>Total Sqft</span>
-              </div>
-              <div className="col-span-1 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center">
-                <span>Qty</span>
-              </div>
-              <div className="col-span-1 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center">
-                <span>Price</span>
-              </div>
-              <div className="col-span-2 bg-[#342e2b] rounded-lg py-2 flex items-center justify-center">
-                <span>Amount</span>
-              </div>
-            </div>
-          )}
 
-          {/* Table Rows: Each Cell is an Individual Rounded Rectangle */}
-          {doc.items.map((item, idx) => {
-            // Description formatting
-            let descriptionText = item.productName;
-            if (item.calculationType === 'AREA' && item.width && item.height) {
-              descriptionText = `${item.width} x ${item.height} - Feet - ${item.productName}`;
-            } else if (item.calculationType === 'PACKAGE') {
-              const packageUnits = item.packageSize ? `${formatIndianNumber(item.packageSize)} ${item.packageUnit || 'Flyers'}` : '';
-              descriptionText = packageUnits 
-                ? `${item.productName} (1 pkg = ${packageUnits})` 
-                : item.productName;
-            }
-
-            const hasArea = item.calculationType === 'AREA' && item.area > 0;
-            const sqftDisplay = hasArea ? Math.round(item.area) : '-';
-            
-            // Quantity display for packages vs pieces vs sqft
-            let qtyDisplay = `${item.quantity || 1}`;
-            if (item.calculationType === 'PACKAGE') {
-              qtyDisplay = item.quantity === 1 ? '1 Pkg' : `${item.quantity} Pkgs`;
-            } else if (item.calculationType === 'AREA') {
-              qtyDisplay = '-';
-            }
-
-            const priceDisplay = formatIndianNumber(item.rate);
-            const amountDisplay = formatIndianNumber(item.amount);
-            const hsnDisplay = item.hsnCode || '998314';
-
-            if (hasGst) {
-              return (
-                <div
-                  key={item.id || idx}
-                  className="grid grid-cols-12 gap-1 sm:gap-1.5 text-slate-800 text-[11px] sm:text-xs font-semibold items-stretch"
+            {/* Far Right: Slanted Tri-Color Badge + Date & Bill No */}
+            <div className="w-[155px] sm:w-[172px] shrink-0 flex flex-col justify-between pt-0.5">
+              {/* Exact Tri-Color Header Banner (Red | Blue | Yellow with diagonal white divider) */}
+              <div className="relative h-[30px] w-full overflow-hidden flex items-center justify-center select-none">
+                <svg
+                  viewBox="0 0 180 32"
+                  className="absolute inset-0 w-full h-full"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
                 >
-                  <div className="col-span-1 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                    <span>{idx + 1}</span>
-                  </div>
-                  <div className="col-span-4 border border-slate-300 rounded-lg py-2 px-2 flex items-center bg-white text-left font-bold text-slate-900 truncate">
-                    <span title={descriptionText} className="truncate">
-                      {descriptionText}
-                    </span>
-                  </div>
-                  <div className="col-span-1 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white text-[10px] text-slate-600">
-                    <span>{hsnDisplay}</span>
-                  </div>
-                  <div className="col-span-2 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                    <span>{sqftDisplay}</span>
-                  </div>
-                  <div className="col-span-1 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                    <span>{qtyDisplay}</span>
-                  </div>
-                  <div className="col-span-1 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                    <span>{priceDisplay}</span>
-                  </div>
-                  <div className="col-span-2 border border-slate-300 rounded-lg py-2 px-1.5 flex items-center justify-center bg-white font-bold text-slate-900">
-                    <span>{amountDisplay}</span>
-                  </div>
-                </div>
-              );
-            }
+                  {/* Red left segment */}
+                  <polygon points="0,0 32,0 32,32 0,32" fill="#e21e44" />
+                  {/* Blue center segment */}
+                  <polygon points="32,0 148,0 130,32 32,32" fill="#2a68b1" />
+                  {/* Yellow right segment with crisp diagonal white gap */}
+                  <polygon points="154,0 180,0 180,32 136,32" fill="#fac900" />
+                </svg>
+                <span className="relative z-10 text-white font-black text-[17px] sm:text-[18px] tracking-wide leading-none">
+                  {badgeTitle}
+                </span>
+              </div>
 
-            return (
-              <div
-                key={item.id || idx}
-                className="grid grid-cols-12 gap-1.5 sm:gap-2 text-slate-800 text-xs sm:text-[13px] font-semibold items-stretch"
-              >
-                <div className="col-span-1 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                  <span>{idx + 1}</span>
-                </div>
-                <div className="col-span-5 border border-slate-300 rounded-lg py-2 px-2.5 sm:px-3 flex items-center bg-white text-left font-bold text-slate-900 truncate">
-                  <span title={descriptionText} className="truncate">
-                    {descriptionText}
+              {/* Date & Bill No Dotted Fields */}
+              <div className="mt-4 space-y-2 text-[11.5px] sm:text-[12px] text-[#28282a]">
+                <div className="flex items-end gap-1.5">
+                  <span className="font-semibold shrink-0 w-[44px]">Date</span>
+                  <span className="font-bold shrink-0">:</span>
+                  <span className="flex-1 border-b-[1.5px] border-dotted border-[#28282a] text-center font-extrabold text-[12px] leading-none pb-[2px] whitespace-nowrap">
+                    {formatLetterpadDate(doc.date) || ''}
                   </span>
                 </div>
-                <div className="col-span-2 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                  <span>{sqftDisplay}</span>
-                </div>
-                <div className="col-span-1 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                  <span>{qtyDisplay}</span>
-                </div>
-                <div className="col-span-1 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                  <span>{priceDisplay}</span>
-                </div>
-                <div className="col-span-2 border border-slate-300 rounded-lg py-2 px-2 flex items-center justify-center bg-white font-bold text-slate-900">
-                  <span>{amountDisplay}</span>
-                </div>
-              </div>
-            );
-          })}
 
-          {/* Additional Charges Rows (e.g. Transport & Installation) */}
-          {doc.additionalCharges &&
-            doc.additionalCharges.map((chg, cIdx) => (
-              <div
-                key={chg.id || `chg_${cIdx}`}
-                className="grid grid-cols-12 gap-1.5 sm:gap-2 text-slate-800 text-xs sm:text-[13px] font-semibold items-stretch"
-              >
-                <div className="col-span-1 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                  <span>{doc.items.length + cIdx + 1}</span>
-                </div>
-                <div className={`${hasGst ? 'col-span-5' : 'col-span-5'} border border-slate-300 rounded-lg py-2 px-2.5 sm:px-3 flex items-center bg-white font-bold text-slate-900`}>
-                  <span>{chg.label}</span>
-                </div>
-                <div className="col-span-2 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                  <span>-</span>
-                </div>
-                <div className="col-span-1 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                  <span>-</span>
-                </div>
-                <div className="col-span-1 border border-slate-300 rounded-lg py-2 flex items-center justify-center bg-white">
-                  <span>-</span>
-                </div>
-                <div className="col-span-2 border border-slate-300 rounded-lg py-2 px-2 flex items-center justify-center bg-white font-bold text-slate-900">
-                  <span>{formatIndianNumber(chg.amount)}</span>
+                <div className="flex items-end gap-1.5">
+                  <span className="font-semibold shrink-0 w-[44px]">Bill No</span>
+                  <span className="font-bold shrink-0">:</span>
+                  <span className="flex-1 border-b-[1.5px] border-dotted border-[#28282a] text-center font-extrabold text-[12px] leading-none pb-[2px] whitespace-nowrap">
+                    {doc.documentNumber || ''}
+                  </span>
                 </div>
               </div>
-            ))}
-        </div>
-
-        {/* ===================== 6. TOTAL & TAX BREAKDOWN ===================== */}
-        <div className="flex flex-col items-end gap-1.5 pt-1 pb-4">
-          {hasGst && (
-            <div className="w-full max-w-xs space-y-1 text-xs text-slate-700 font-semibold mb-2">
-              <div className="flex justify-between py-0.5 border-b border-slate-200">
-                <span>Taxable Subtotal:</span>
-                <span>₹{formatIndianNumber(doc.subtotal + (doc.additionalChargesTotal || 0) - (doc.discountAmount || 0))}</span>
-              </div>
-              <div className="flex justify-between py-0.5 border-b border-slate-200">
-                <span>CGST ({doc.gstPercentage ? doc.gstPercentage / 2 : 9}%):</span>
-                <span>₹{formatIndianNumber(doc.gstAmount ? doc.gstAmount / 2 : 0)}</span>
-              </div>
-              <div className="flex justify-between py-0.5 border-b border-slate-200">
-                <span>SGST ({doc.gstPercentage ? doc.gstPercentage / 2 : 9}%):</span>
-                <span>₹{formatIndianNumber(doc.gstAmount ? doc.gstAmount / 2 : 0)}</span>
-              </div>
-            </div>
-          )}
-
-          <div className="flex items-center gap-3">
-            <span className="text-base sm:text-lg font-bold text-slate-900">Total</span>
-            <div className="border border-slate-300 rounded-lg px-4 py-2 min-w-[140px] sm:min-w-[160px] text-center bg-white">
-              <span className="text-base sm:text-lg font-black text-slate-900 tracking-wider">
-                {formattedGrandTotal}
-              </span>
             </div>
           </div>
+        </div>
 
-          {/* Payment Status Badges */}
-          {isInvoice && (
-            <div className="flex items-center gap-2 mt-1">
-              {doc.balanceDue <= 0 ? (
-                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-300 px-2.5 py-0.5 rounded-full">
-                  Status: PAID
-                </span>
-              ) : (
-                <span className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 px-2.5 py-0.5 rounded-full">
-                  Status: UNPAID (Balance Due: ₹{formatIndianNumber(doc.balanceDue)})
-                </span>
+        {/* ---------- 2. 4-COLOR HORIZONTAL DIVIDER BAR ---------- */}
+        <div className="w-full h-[3px] flex my-2" aria-hidden="true">
+          <div className="w-[24%] bg-[#e21e44]" />
+          <div className="w-[26%] bg-[#2a68b1]" />
+          <div className="w-[25%] bg-[#fac900]" />
+          <div className="w-[25%] bg-[#28282a]" />
+        </div>
+
+        {/* ---------- 3. CONSIGNEE M/s LINE ---------- */}
+        <div className="mt-8 mb-5">
+          <div className="flex items-end gap-2 text-[13px] sm:text-[14px]">
+            <span className="font-extrabold text-[#1e1e1e] shrink-0 whitespace-nowrap">
+              Consignee M/s
+            </span>
+            <span className="flex-1 border-b-[2px] border-dotted border-[#28282a] px-2 pb-[2px] font-extrabold text-[15px] sm:text-[17px] text-[#1e1e1e] leading-tight min-h-[24px]">
+              {doc.customerName || ''}
+            </span>
+          </div>
+          {(doc.customerAddress || (hasGst && doc.customerGst)) && (
+            <div className="flex flex-wrap gap-x-4 text-[10.5px] text-slate-600 font-medium mt-1 pl-[106px]">
+              {doc.customerMobile && <span>Ph: {doc.customerMobile}</span>}
+              {doc.customerAddress && <span>{doc.customerAddress}</span>}
+              {hasGst && doc.customerGst && (
+                <span className="font-bold text-slate-700">GSTIN: {doc.customerGst}</span>
               )}
             </div>
           )}
         </div>
 
-        {/* ===================== 7. PRODUCT SHOWCASE IMAGE ===================== */}
-        {/* Requirement #3: Display attached product/design showcase image on first page */}
-        {doc.showcaseImage && (
-          <div className="my-4 rounded-xl border border-slate-300 overflow-hidden bg-slate-50/70 p-3 shadow-xs">
-            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#00a2e8]"></span>
-              <span>Design Reference & Product Showcase</span>
+        {/* ---------- 4. CLASSIC BORDERED TABLE WITH CENTER WATERMARK ---------- */}
+        <div className="relative w-full">
+          <table className="w-full border-collapse border border-[#d6d3d1] text-[12px] sm:text-[13px] table-fixed">
+            <colgroup>
+              {hasGst ? (
+                <>
+                  <col style={{ width: '7%' }} />
+                  <col style={{ width: '39%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '8%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '14%' }} />
+                </>
+              ) : (
+                <>
+                  <col style={{ width: '7%' }} />
+                  <col style={{ width: '43%' }} />
+                  <col style={{ width: '13%' }} />
+                  <col style={{ width: '9%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '16%' }} />
+                </>
+              )}
+            </colgroup>
+
+            <thead>
+              <tr className="bg-[#e6e2df] text-[#1e1e1e] font-extrabold text-[12px] sm:text-[13px]">
+                <th className="border border-[#d6d3d1] py-2.5 px-1.5 text-center">S.No.</th>
+                <th className="border border-[#d6d3d1] py-2.5 px-3 text-center">Description of Goods</th>
+                {hasGst && (
+                  <th className="border border-[#d6d3d1] py-2.5 px-1 text-center">HSN</th>
+                )}
+                <th className="border border-[#d6d3d1] py-2.5 px-1.5 text-center whitespace-nowrap">Total Sqft</th>
+                <th className="border border-[#d6d3d1] py-2.5 px-1.5 text-center">Qty</th>
+                <th className="border border-[#d6d3d1] py-2.5 px-1.5 text-center">Price</th>
+                <th className="border border-[#d6d3d1] py-2.5 px-2 text-center">Amount</th>
+              </tr>
+            </thead>
+
+            <tbody className="relative z-10 bg-transparent">
+              {rows.map((row, idx) => (
+                <tr key={idx} className="h-[38px] text-[#28282a] font-bold">
+                  <td className="border border-[#dcd9d6] px-1.5 py-1.5 text-center align-middle bg-transparent">
+                    {row.sno}
+                  </td>
+                  <td className="border border-[#dcd9d6] px-3 py-1.5 text-left align-middle bg-transparent break-words">
+                    {row.description}
+                  </td>
+                  {hasGst && (
+                    <td className="border border-[#dcd9d6] px-1 py-1.5 text-center align-middle font-semibold text-[11px] bg-transparent">
+                      {row.hsn}
+                    </td>
+                  )}
+                  <td className="border border-[#dcd9d6] px-1.5 py-1.5 text-center align-middle bg-transparent">
+                    {row.sqft}
+                  </td>
+                  <td className="border border-[#dcd9d6] px-1.5 py-1.5 text-center align-middle bg-transparent">
+                    {row.qty}
+                  </td>
+                  <td className="border border-[#dcd9d6] px-1.5 py-1.5 text-center align-middle bg-transparent">
+                    {row.price}
+                  </td>
+                  <td className="border border-[#dcd9d6] px-2 py-1.5 text-right pr-3 align-middle bg-transparent">
+                    {row.amount}
+                  </td>
+                </tr>
+              ))}
+
+              {/* Blank Ruled Filler Rows */}
+              {Array.from({ length: blankRowCount }).map((_, bIdx) => (
+                <tr key={`blank-${bIdx}`} className="h-[38px]">
+                  <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                  <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                  {hasGst && <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>}
+                  <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                  <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                  <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                  <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                </tr>
+              ))}
+
+              {/* Optional Discount Row inside Table */}
+              {hasDiscount && (
+                <tr className="h-[34px] text-[#28282a] font-bold">
+                  <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                  <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                  {hasGst && <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>}
+                  <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                  <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                  <td className="border border-[#dcd9d6] text-center text-[11.5px] font-extrabold bg-transparent">
+                    Discount
+                  </td>
+                  <td className="border border-[#dcd9d6] text-right pr-3 font-extrabold bg-transparent">
+                    -{formatIndianNumber(doc.discountAmount)}
+                  </td>
+                </tr>
+              )}
+
+              {/* GST Rows (CGST / SGST) matching Quotation reference template */}
+              {hasGst && (
+                <>
+                  <tr className="h-[36px] text-[#1e1e1e]">
+                    <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                    <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                    <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                    <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                    <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                    <td className="border border-[#dcd9d6] text-center font-extrabold text-[11.5px] sm:text-[12px] bg-transparent">
+                      CGST {halfGstPct ? `(${halfGstPct}%)` : ''}
+                    </td>
+                    <td className="border border-[#dcd9d6] text-right pr-3 font-bold bg-transparent">
+                      {formatIndianNumber(doc.gstAmount ? doc.gstAmount / 2 : 0)}
+                    </td>
+                  </tr>
+                  <tr className="h-[36px] text-[#1e1e1e]">
+                    <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                    <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                    <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                    <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                    <td className="border border-[#dcd9d6] bg-transparent">&nbsp;</td>
+                    <td className="border border-[#dcd9d6] text-center font-extrabold text-[11.5px] sm:text-[12px] bg-transparent">
+                      SGST {halfGstPct ? `(${halfGstPct}%)` : ''}
+                    </td>
+                    <td className="border border-[#dcd9d6] text-right pr-3 font-bold bg-transparent">
+                      {formatIndianNumber(doc.gstAmount ? doc.gstAmount / 2 : 0)}
+                    </td>
+                  </tr>
+                </>
+              )}
+
+              {/* Grand Total Row Inside Table */}
+              <tr className="h-[46px] text-[#1e1e1e]">
+                <td
+                  colSpan={hasGst ? 5 : 4}
+                  className="border border-[#d6d3d1] border-r-0 bg-white"
+                >
+                  &nbsp;
+                </td>
+                <td className="border border-[#d6d3d1] border-l-0 text-right pr-3 font-extrabold text-[15px] bg-white">
+                  Total
+                </td>
+                <td className="border border-[#d6d3d1] text-center font-black text-[20px] sm:text-[23px] tracking-tight px-2 whitespace-nowrap bg-white">
+                  {formattedGrandTotal}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          {/* Centered Emblem Watermark overlaid softly behind the transparent table cells */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-[44px] bottom-[56px] flex items-center justify-center overflow-hidden z-0"
+          >
+            <img
+              src={watermarkSrc}
+              alt=""
+              className="w-[340px] sm:w-[400px] h-auto object-contain select-none"
+            />
+          </div>
+        </div>
+
+        {/* ---------- 5. AMOUNT IN WORDS & SIGNATURE (Cash Bill & Invoice) ---------- */}
+        {(isCashBill || isInvoice) && (
+          <div className="mt-6 space-y-6">
+            <div className="flex items-end gap-2 text-[12.5px] sm:text-[13.5px]">
+              <span className="font-extrabold text-[#1e1e1e] shrink-0 whitespace-nowrap">
+                Amount In Words
+              </span>
+              <span className="flex-1 border-b-[2px] border-dotted border-[#28282a] px-2 pb-[2px] font-semibold text-[12px] sm:text-[13px] text-[#28282a] leading-tight">
+                {amountInWords}
+              </span>
             </div>
-            <div className="w-full flex items-center justify-center max-h-80 overflow-hidden rounded-lg bg-white border border-slate-200 p-1">
-              <img
-                src={doc.showcaseImage}
-                alt="Product Design Showcase"
-                className="max-h-76 w-auto max-w-full object-contain rounded"
-              />
+
+            <div className="flex items-end justify-between gap-4 pt-1">
+              {/* Optional compact Payment Status badge on Invoice/Cash Bill */}
+              <div className="text-[11px] font-bold">
+                {(isInvoice || isCashBill) && doc.grandTotal > 0 && (
+                  doc.balanceDue <= 0 ? (
+                    <span className="inline-block text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded">
+                      PAID
+                    </span>
+                  ) : doc.advancePaid > 0 ? (
+                    <span className="inline-block text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded">
+                      Advance: ₹{formatIndianNumber(doc.advancePaid)} | Balance: ₹{formatIndianNumber(doc.balanceDue)}
+                    </span>
+                  ) : null
+                )}
+              </div>
+
+              <div className="text-right text-[20px] sm:text-[22px] text-[#1e1e1e] pr-1">
+                <span className="font-normal">For </span>
+                <span className="font-black tracking-tight">addimprez</span>
+              </div>
             </div>
           </div>
         )}
 
-        {/* ===================== 8. TERMS & CONDITION ===================== */}
-        <div className="pt-2 pb-4 space-y-1.5 text-left">
-          <h3 className="text-sm sm:text-base font-black text-red-600 tracking-wide">
-            Terms & Condition*
-          </h3>
-          <ul className="text-xs sm:text-[13px] font-bold text-slate-800 space-y-1 pl-1">
-            {termsList.map((term, tIdx) => (
-              <li key={tIdx} className="flex items-start gap-1">
-                <span className="text-slate-900 font-bold select-none">*</span>
-                <span>{term.replace(/^\*\s*/, '')}</span>
-              </li>
-            ))}
-          </ul>
+        {/* For Quotation: subtle signature / optional payment status if advance entered */}
+        {isQuotation && doc.advancePaid > 0 && (
+          <div className="mt-3 text-[11px] font-semibold text-slate-600 text-right">
+            Advance Paid: ₹{formatIndianNumber(doc.advancePaid)} | Balance: ₹{formatIndianNumber(doc.balanceDue)}
+          </div>
+        )}
+
+        {/* ---------- 6. OPTIONAL PRODUCT SHOWCASE IMAGE ---------- */}
+        {doc.showcaseImage && (
+          <div className="mt-5 rounded border border-[#dcd9d6] bg-slate-50/60 p-2.5">
+            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+              Design Reference &amp; Product Showcase
+            </div>
+            <div className="w-full flex items-center justify-center max-h-56 overflow-hidden bg-white border border-slate-200 rounded p-1">
+              <img
+                src={doc.showcaseImage}
+                alt="Product Design Showcase"
+                className="max-h-52 w-auto max-w-full object-contain"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ==================== 7. BOTTOM FOOTER (Collage + Service Bar) ==================== */}
+      <div className="relative z-10 mt-6 pt-2 flex items-end gap-3 sm:gap-4">
+        {/* Left: Printing Products Collage extracted from uploaded template */}
+        <div className="w-[34%] max-w-[235px] shrink-0">
+          <img
+            src={footerGraphicSrc}
+            alt="Designing, Printing, Branding, Signages"
+            className="w-full h-auto object-contain select-none"
+          />
         </div>
 
-        {/* ===================== 9. BOTTOM BLUE LINE ===================== */}
-        <div className="w-full h-1 bg-[#00a2e8] rounded-full my-3" />
-
-        {/* ===================== 10. 3-LINE SERVICE CATALOG FOOTER ===================== */}
-        {/* Exact service catalog footer from the uploaded reference IMG-20260920-WA0191.jpg */}
-        <div className="text-center text-[10.5px] sm:text-xs font-bold text-slate-800 tracking-wide space-y-1 my-2 select-text leading-tight">
-          <p>
-            Graphic Design <span className="text-[#00a2e8] px-1 font-black">|</span> Logo <span className="text-[#00a2e8] px-1 font-black">|</span> LED Signs <span className="text-[#00a2e8] px-1 font-black">|</span> ACP Elevation <span className="text-[#00a2e8] px-1 font-black">|</span> Flex Board
-          </p>
-          <p>
-            Advertisement <span className="text-[#00a2e8] px-1 font-black">|</span> Vinyl Sticker <span className="text-[#00a2e8] px-1 font-black">|</span> Standee <span className="text-[#00a2e8] px-1 font-black">|</span> Brochures <span className="text-[#00a2e8] px-1 font-black">|</span> Visiting Card
-          </p>
-          <p>
-            Printing <span className="text-[#00a2e8] px-1 font-black">|</span> Painting <span className="text-[#00a2e8] px-1 font-black">|</span> Pre-Ink Stamps <span className="text-[#00a2e8] px-1 font-black">|</span> Bill Book <span className="text-[#00a2e8] px-1 font-black">|</span> Letter Head <span className="text-[#00a2e8] px-1 font-black">|</span> ID card
+        {/* Right: Solid Grey Services Strip aligned to bottom */}
+        <div className="flex-1 bg-[#e0dcd9] py-2 px-2.5 text-center mb-1">
+          <p className="text-[9.5px] sm:text-[11px] font-extrabold text-[#1e1e1e] tracking-wide whitespace-nowrap">
+            Designing | Printing | Branding | Led Sign | Stickers | Cards | Stamps
           </p>
         </div>
       </div>

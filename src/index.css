@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@page {
+  size: A4;
+  margin: 0;
+}
+
 @media print {
   body {
     background: #ffffff !important;
@@ -19,8 +24,9 @@
     border: none !important;
     border-radius: 0 !important;
     max-width: 100% !important;
-    width: 100% !important;
-    padding: 10mm !important;
-    margin: 0 !important;
+    width: 210mm !important;
+    min-height: 297mm !important;
+    margin: 0 auto !important;
   }
 }
+

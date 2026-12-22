@@ -3,427 +3,554 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import html2canvas from 'html2canvas';
-import { BillDocument, BusinessSettings } from '../types';
-import { formatLetterpadDate, formatIndianNumber } from '../components/LetterpadBillView';
+import { BillDocument, BusinessSettings, DocumentType } from '../types';
+import { formatLetterpadDate, formatIndianNumber, getDocumentTypeTitle } from '../components/LetterpadBillView';
+import { numberToIndianWords } from './calculations';
 import { getShareableBillUrl } from './shareableLink';
-import { ADDIMPREZ_LOGO_BASE64 } from '../assets/brandingData';
+import {
+  ADDIMPREZ_LOGO_BASE64,
+  ADDIMPREZ_FOOTER_GRAPHIC_BASE64,
+  ADDIMPREZ_WATERMARK_BASE64,
+  ADDIMPREZ_LOGO_PATH,
+} from '../assets/brandingData';
+
+// Helper to draw dotted horizontal line in jsPDF
+function drawDottedLine(
+  pdf: jsPDF,
+  x1: number,
+  x2: number,
+  y: number,
+  dotGap: number = 1.15
+) {
+  pdf.setFillColor(40, 40, 42);
+  for (let x = x1; x <= x2; x += dotGap) {
+    pdf.circle(x, y, 0.2, 'F');
+  }
+}
+
+// Runtime logo cache so replacing /public/assets/company-logo.png in GitHub updates PDFs automatically
+let cachedRuntimeLogo: string | null = null;
+async function getLiveLogoBase64(): Promise<string> {
+  if (cachedRuntimeLogo) return cachedRuntimeLogo;
+  if (typeof window === 'undefined' || !window.fetch) return ADDIMPREZ_LOGO_BASE64;
+  try {
+    const res = await fetch(ADDIMPREZ_LOGO_PATH, { cache: 'no-cache' });
+    if (!res.ok) return ADDIMPREZ_LOGO_BASE64;
+    const blob = await res.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    if (dataUrl && dataUrl.startsWith('data:image')) {
+      cachedRuntimeLogo = dataUrl;
+      return dataUrl;
+    }
+  } catch {
+    // Fallback to bundled base64 asset
+  }
+  return ADDIMPREZ_LOGO_BASE64;
+}
 
 /**
- * Generates an A4 Letterpad PDF matching Pixel Graphic branding and design reference.
- * - Locked Pixel Graphic branding
- * - Diagonal cross-over "PIXEL GRAPHIC" watermark embedded across document
- * - Product showcase image support
- * - Package pricing support
- * - Conditional GST fields
- * - 3-line service catalog footer
- * - Flattened & protected document structure
+ * Generates an A4 PDF matching the exact uploaded addimprez Quotation / Cash Bill / Invoice template.
  */
-export function generateBillPdf(doc: BillDocument, settings: BusinessSettings): jsPDF {
+export function generateBillPdf(
+  doc: BillDocument,
+  settings: BusinessSettings,
+  overrideLogoBase64?: string,
+  overrideDocType?: DocumentType
+): jsPDF {
   const pdf = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
   });
 
-  // Protected PDF metadata
+  const effectiveType: DocumentType = overrideDocType || doc.documentType;
+  const isCashBill = effectiveType === 'CASH_BILL';
+  const isInvoice = effectiveType === 'INVOICE';
+  const badgeTitle = getDocumentTypeTitle(effectiveType);
+
   pdf.setProperties({
-    title: `${doc.documentType === 'INVOICE' ? 'Tax Invoice' : 'Quotation'} - ${doc.documentNumber}`,
-    subject: 'Pixel Graphic Document',
-    author: 'Pixel Graphic',
-    keywords: 'Pixel Graphic, Quotation, Bill, Protected Document',
-    creator: 'Pixel Graphic Secure System',
+    title: `${badgeTitle} - ${doc.documentNumber}`,
+    subject: 'addimprez Document',
+    author: 'addimprez',
+    keywords: 'addimprez, Quotation, Cash Bill, Invoice',
+    creator: 'addimprez Billing System',
   });
 
   const pageWidth = 210;
   const pageHeight = 297;
-  const margin = 14;
-  const contentWidth = pageWidth - margin * 2;
-  let y = margin + 2;
-
-  // Colors
-  const cyanColor: [number, number, number] = [0, 162, 232];
-  const darkBrandColor: [number, number, number] = [45, 40, 37];
-  const headerPillColor: [number, number, number] = [52, 46, 43];
-  const borderColor: [number, number, number] = [203, 213, 225];
-
-  // Locked addimprez Brand Details
-  const brandName = 'addimprez';
-  const tagline = 'create the dreams...';
-  const phoneNumbers = '95 6666 4663, 95 6632 9666';
-  const emailAddress = 'addimprez.cbe@gmail.com';
-  const addressLine1 = '286, D.B Road, R.S Puram,';
-  const addressLine2 = 'Coimbatore - 641 002.';
-
-  // ===================== 0. DIAGONAL WATERMARK =====================
-  // Official addimprez watermark embedded across the PDF
-  pdf.saveGraphicsState();
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(46);
-  pdf.setTextColor(236, 240, 246); // subtle, light watermark behind main content
-  pdf.text('ADDIMPREZ', pageWidth / 2, pageHeight / 2 + 5, {
-    align: 'center',
-    angle: 32,
-  });
-  pdf.restoreGraphicsState();
-
-  // ===================== 1. TOP HEADER =====================
-  // --- Left: Contact Details with Cyan Highlights ---
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(8.5);
-
-  // Phone row
-  pdf.setTextColor(cyanColor[0], cyanColor[1], cyanColor[2]);
-  pdf.text('M:', margin, y + 2.5);
-  pdf.setTextColor(40, 40, 40);
-  pdf.text(phoneNumbers, margin + 5, y + 2.5);
-
-  // Email row
-  pdf.setTextColor(cyanColor[0], cyanColor[1], cyanColor[2]);
-  pdf.text('E:', margin, y + 7.5);
-  pdf.setTextColor(40, 40, 40);
-  pdf.text(emailAddress, margin + 5, y + 7.5);
-
-  // Address row
-  pdf.setTextColor(cyanColor[0], cyanColor[1], cyanColor[2]);
-  pdf.text('A:', margin, y + 12.5);
-  pdf.setTextColor(40, 40, 40);
-  pdf.setFont('helvetica', 'bold');
-  pdf.text(addressLine1, margin + 5, y + 12.5);
-  pdf.text(addressLine2, margin + 5, y + 16.5);
-  // Decorative bracket
-  pdf.setTextColor(cyanColor[0], cyanColor[1], cyanColor[2]);
-  pdf.setFontSize(14);
-  pdf.text('}', margin + 45, y + 15);
-
-  // --- Right: Official addimprez Logo & Mosaic Pebble Emblem ---
+  const margin = 13;
   const rightEdge = pageWidth - margin;
-  const logoWidth = 58;
-  const logoHeight = 15.4;
-  const logoX = rightEdge - logoWidth;
-  const logoY = y;
+  const contentWidth = pageWidth - margin * 2;
+  let y = 13;
 
-  try {
-    pdf.addImage(ADDIMPREZ_LOGO_BASE64, 'PNG', logoX, logoY, logoWidth, logoHeight);
-  } catch (err) {
-    console.warn('Fallback drawing addimprez in PDF', err);
-    pdf.setTextColor(darkBrandColor[0], darkBrandColor[1], darkBrandColor[2]);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(18);
-    pdf.text(brandName, rightEdge, y + 6.5, { align: 'right' });
-    pdf.setTextColor(cyanColor[0], cyanColor[1], cyanColor[2]);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(8.5);
-    pdf.text(tagline, rightEdge, y + 12.5, { align: 'right' });
+  // Exact Brand Colors sampled from the uploaded logo & templates
+  const red: [number, number, number] = [226, 30, 68];       // #e21e44
+  const blue: [number, number, number] = [42, 104, 177];     // #2a68b1
+  const yellow: [number, number, number] = [250, 201, 0];    // #fac900
+  const dark: [number, number, number] = [40, 40, 42];       // #28282a
+  const headerGrey: [number, number, number] = [230, 226, 223]; // #e6e2df
+  const footerGrey: [number, number, number] = [224, 220, 217]; // #e0dcd9
+  const borderGrey: [number, number, number] = [214, 211, 209]; // #d6d3d1
+
+  // Contact Details
+  const contactPerson = settings.contactPerson || 'Abdulla Nowfal.M';
+  const phoneNumber = settings.phone || '9566 664 663';
+  const emailAddress = settings.email || 'addimprez@gmail.com';
+  const instagramHandle = settings.instagram || 'addimprez';
+  const rawAddress = settings.address || '58/1, K.G Layout, Ukkadam, Coimbatore - 23.';
+
+  let addressLine1 = rawAddress;
+  let addressLine2 = '';
+  const layoutIdx = rawAddress.indexOf('Layout,');
+  if (layoutIdx >= 0) {
+    addressLine1 = rawAddress.slice(0, layoutIdx + 7).trim();
+    addressLine2 = rawAddress.slice(layoutIdx + 7).trim();
+  } else {
+    const parts = rawAddress.split(',');
+    if (parts.length >= 3) {
+      addressLine1 = parts.slice(0, 2).join(',').trim() + ',';
+      addressLine2 = parts.slice(2).join(',').trim();
+    }
   }
 
-  y += 19;
+  // ===================== 1. TOP HEADER =====================
+  // Left: Exact uploaded addimprez logo
+  const logoToUse = overrideLogoBase64 || cachedRuntimeLogo || ADDIMPREZ_LOGO_BASE64;
+  const logoW = 78;
+  const logoH = 21.9; // maintains exact 919x258 aspect ratio
+  try {
+    pdf.addImage(logoToUse, 'PNG', margin, y + 1, logoW, logoH);
+  } catch {
+    pdf.setTextColor(dark[0], dark[1], dark[2]);
+    pdf.setFont('helvetica', 'bolditalic');
+    pdf.setFontSize(22);
+    pdf.text('addIMPREZ', margin, y + 14);
+  }
 
-  // ===================== 2. TOP HORIZONTAL CYAN/BLUE LINE =====================
-  pdf.setFillColor(cyanColor[0], cyanColor[1], cyanColor[2]);
-  pdf.roundedRect(margin, y, contentWidth, 1.0, 0.5, 0.5, 'F');
+  // Far Right: Tri-color slanted title badge + Date & Bill No
+  const badgeW = 42;
+  const badgeH = 7.4;
+  const badgeX = rightEdge - badgeW;
+  const badgeY = y + 1;
 
-  y += 4.5;
+  // Red segment
+  pdf.setFillColor(red[0], red[1], red[2]);
+  pdf.rect(badgeX, badgeY, 7.5, badgeH, 'F');
+  // Blue center segment
+  pdf.setFillColor(blue[0], blue[1], blue[2]);
+  pdf.triangle(badgeX + 7.5, badgeY, badgeX + 34.5, badgeY, badgeX + 7.5, badgeY + badgeH, 'F');
+  pdf.triangle(badgeX + 34.5, badgeY, badgeX + 30.2, badgeY + badgeH, badgeX + 7.5, badgeY + badgeH, 'F');
+  // Yellow right segment with crisp diagonal white gap
+  pdf.setFillColor(yellow[0], yellow[1], yellow[2]);
+  pdf.triangle(badgeX + 35.8, badgeY, badgeX + badgeW, badgeY, badgeX + 31.5, badgeY + badgeH, 'F');
+  pdf.triangle(badgeX + badgeW, badgeY, badgeX + badgeW, badgeY + badgeH, badgeX + 31.5, badgeY + badgeH, 'F');
 
-  // ===================== 3. CUSTOMER & DATE BAR =====================
-  const customerName = (doc.customerName || 'THE MAPLE WAFFLE - BANGALORE').toUpperCase();
-  const dateFormatted = formatLetterpadDate(doc.date) || '23.06.2026';
-
-  pdf.setTextColor(20, 20, 20);
+  // Badge Title Text
+  pdf.setTextColor(255, 255, 255);
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(12);
-  pdf.text(customerName, margin, y + 4);
+  pdf.text(badgeTitle, badgeX + badgeW / 2, badgeY + 5.2, { align: 'center' });
 
-  pdf.setFontSize(10.5);
-  pdf.text(dateFormatted, rightEdge, y + 4, { align: 'right' });
+  // Date & Bill No dotted lines below badge
+  pdf.setTextColor(dark[0], dark[1], dark[2]);
+  pdf.setFontSize(8.2);
+  const metaLabelX = badgeX;
+  const metaValStartX = badgeX + 12.5;
+  const dateStr = formatLetterpadDate(doc.date) || '';
 
-  y += 8;
+  // Date row
+  pdf.setFont('helvetica', 'normal');
+  pdf.text('Date', metaLabelX, badgeY + 14.5);
+  pdf.setFont('helvetica', 'bold');
+  pdf.text(':', metaLabelX + 10, badgeY + 14.5);
+  drawDottedLine(pdf, metaValStartX, rightEdge, badgeY + 15.2);
+  if (dateStr) {
+    pdf.setFont('helvetica', 'bold');
+    pdf.text(dateStr, (metaValStartX + rightEdge) / 2, badgeY + 14.0, { align: 'center' });
+  }
+
+  // Bill No row
+  pdf.setFont('helvetica', 'normal');
+  pdf.text('Bill No', metaLabelX, badgeY + 21.0);
+  pdf.setFont('helvetica', 'bold');
+  pdf.text(':', metaLabelX + 10, badgeY + 21.0);
+  drawDottedLine(pdf, metaValStartX, rightEdge, badgeY + 21.7);
+  if (doc.documentNumber) {
+    pdf.setFont('helvetica', 'bold');
+    pdf.text(doc.documentNumber, (metaValStartX + rightEdge) / 2, badgeY + 20.5, { align: 'center' });
+  }
+
+  // Middle-Right: Contact Info Stack with tiny colored square icons
+  const iconSize = 3.6;
+  const iconX = badgeX - 9.5;
+  const textRightX = iconX - 1.8;
+
+  pdf.setTextColor(dark[0], dark[1], dark[2]);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(7.5);
+  pdf.text(contactPerson, textRightX, y + 3.2, { align: 'right' });
+
+  // Phone row (Blue square)
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(8.2);
+  pdf.text(phoneNumber, textRightX, y + 7.6, { align: 'right' });
+  pdf.setFillColor(blue[0], blue[1], blue[2]);
+  pdf.roundedRect(iconX, y + 4.8, iconSize, iconSize, 0.4, 0.4, 'F');
+  pdf.setTextColor(255, 255, 255);
+  pdf.setFontSize(5.5);
+  pdf.text('P', iconX + iconSize / 2, y + 7.4, { align: 'center' });
+
+  // Email row (Yellow square)
+  pdf.setTextColor(dark[0], dark[1], dark[2]);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(7.5);
+  pdf.text(emailAddress, textRightX, y + 12.1, { align: 'right' });
+  pdf.setFillColor(yellow[0], yellow[1], yellow[2]);
+  pdf.roundedRect(iconX, y + 9.3, iconSize, iconSize, 0.4, 0.4, 'F');
+  pdf.setTextColor(255, 255, 255);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(5.5);
+  pdf.text('M', iconX + iconSize / 2, y + 11.9, { align: 'center' });
+
+  // Instagram row (Red square)
+  pdf.setTextColor(dark[0], dark[1], dark[2]);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(7.5);
+  pdf.text(instagramHandle, textRightX, y + 16.5, { align: 'right' });
+  pdf.setFillColor(red[0], red[1], red[2]);
+  pdf.roundedRect(iconX, y + 13.7, iconSize, iconSize, 0.4, 0.4, 'F');
+  pdf.setDrawColor(255, 255, 255);
+  pdf.setLineWidth(0.3);
+  pdf.circle(iconX + iconSize / 2, y + 13.7 + iconSize / 2, 0.85, 'S');
+
+  // Address row (Dark square)
+  pdf.setTextColor(dark[0], dark[1], dark[2]);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(7.3);
+  pdf.text(addressLine1, textRightX, y + 20.6, { align: 'right' });
+  if (addressLine2) {
+    pdf.text(addressLine2, textRightX, y + 23.8, { align: 'right' });
+  }
+  pdf.setFillColor(dark[0], dark[1], dark[2]);
+  pdf.roundedRect(iconX, y + 18.8, iconSize, iconSize, 0.4, 0.4, 'F');
+  pdf.setFillColor(255, 255, 255);
+  pdf.circle(iconX + iconSize / 2, y + 20.3, 0.75, 'F');
+
+  y += 28;
+
+  // ===================== 2. 4-COLOR HORIZONTAL DIVIDER BAR =====================
+  const segW = contentWidth / 4;
+  pdf.setFillColor(red[0], red[1], red[2]);
+  pdf.rect(margin, y, segW, 0.8, 'F');
+  pdf.setFillColor(blue[0], blue[1], blue[2]);
+  pdf.rect(margin + segW, y, segW, 0.8, 'F');
+  pdf.setFillColor(yellow[0], yellow[1], yellow[2]);
+  pdf.rect(margin + segW * 2, y, segW, 0.8, 'F');
+  pdf.setFillColor(dark[0], dark[1], dark[2]);
+  pdf.rect(margin + segW * 3, y, segW, 0.8, 'F');
+
+  y += 14;
+
+  // ===================== 3. CONSIGNEE M/s LINE =====================
+  pdf.setTextColor(dark[0], dark[1], dark[2]);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(9.5);
+  pdf.text('Consignee M/s', margin, y);
+  const nameStartX = margin + 27;
+  drawDottedLine(pdf, nameStartX, rightEdge, y + 0.6, 1.25);
+  if (doc.customerName) {
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(12);
+    pdf.text(doc.customerName, nameStartX + 3, y - 0.8);
+  }
+  y += 4.5;
+  if (doc.customerMobile || doc.customerAddress || (doc.gstEnabled && doc.customerGst)) {
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(7.2);
+    pdf.setTextColor(95, 95, 100);
+    const metaParts: string[] = [];
+    if (doc.customerMobile) metaParts.push(`Ph: ${doc.customerMobile}`);
+    if (doc.customerAddress) metaParts.push(doc.customerAddress);
+    if (doc.gstEnabled && doc.customerGst) metaParts.push(`GSTIN: ${doc.customerGst}`);
+    pdf.text(metaParts.join('  |  '), nameStartX + 3, y);
+  }
+
+  y += 6;
 
   // ===================== 4. TABLE SECTION =====================
   const hasGst = doc.gstEnabled;
-  const colGap = 1.6;
+  const hasDiscount = (doc.discountAmount || 0) > 0;
+  const halfGstPct = doc.gstPercentage ? doc.gstPercentage / 2 : 9;
 
-  // Table column widths
-  // If GST is enabled: [S.No (10), Description (66), HSN (16), Sqft (20), Qty (14), Price (18), Amount (30)]
-  // If Non-GST (matching reference): [S.No (12), Description (74), Sqft (23), Qty (14), Price (20), Amount (31)]
-  const cW = hasGst ? [10, 68, 16, 20, 14, 18, 28] : [12, 74, 23, 14, 20, 31];
+  // Column widths summing to contentWidth (184mm)
+  const cW = hasGst
+    ? [12, 72, 18, 22, 15, 19, 26]
+    : [13, 80, 24, 17, 22, 28];
+
   const colX: number[] = [];
-  let currentX = margin;
+  let cx = margin;
   for (let i = 0; i < cW.length; i++) {
-    colX.push(currentX);
-    currentX += cW[i] + colGap;
+    colX.push(cx);
+    cx += cW[i];
   }
 
-  // Draw Header Pills
-  const headerHeight = 7.2;
-  pdf.setFillColor(headerPillColor[0], headerPillColor[1], headerPillColor[2]);
-  for (let i = 0; i < cW.length; i++) {
-    pdf.roundedRect(colX[i], y, cW[i], headerHeight, 1.8, 1.8, 'F');
-  }
+  const tableHeaderH = 9.5;
+  const rowH = 9.2;
+  const tableStartY = y;
 
-  pdf.setTextColor(255, 255, 255);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(7.5);
-
-  if (hasGst) {
-    pdf.text('S.No', colX[0] + cW[0] / 2, y + 4.7, { align: 'center' });
-    pdf.text('DESCRIPTION', colX[1] + cW[1] / 2, y + 4.7, { align: 'center' });
-    pdf.text('HSN', colX[2] + cW[2] / 2, y + 4.7, { align: 'center' });
-    pdf.text('Total Sqft', colX[3] + cW[3] / 2, y + 4.7, { align: 'center' });
-    pdf.text('Qty', colX[4] + cW[4] / 2, y + 4.7, { align: 'center' });
-    pdf.text('Price', colX[5] + cW[5] / 2, y + 4.7, { align: 'center' });
-    pdf.text('Amount', colX[6] + cW[6] / 2, y + 4.7, { align: 'center' });
-  } else {
-    pdf.text('S.No', colX[0] + cW[0] / 2, y + 4.7, { align: 'center' });
-    pdf.text('DESCRIPTION', colX[1] + cW[1] / 2, y + 4.7, { align: 'center' });
-    pdf.text('Total Sqft', colX[2] + cW[2] / 2, y + 4.7, { align: 'center' });
-    pdf.text('Qty', colX[3] + cW[3] / 2, y + 4.7, { align: 'center' });
-    pdf.text('Price', colX[4] + cW[4] / 2, y + 4.7, { align: 'center' });
-    pdf.text('Amount', colX[5] + cW[5] / 2, y + 4.7, { align: 'center' });
-  }
-
-  y += headerHeight + 1.8;
-
-  // Draw Table Rows (Rounded Rectangles per Cell)
-  const rowHeight = 7.0;
-  pdf.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
-  pdf.setFontSize(7.5);
-
-  const drawTableRow = (
-    sno: string,
-    desc: string,
-    hsn: string,
-    sqft: string,
-    qty: string,
-    price: string,
-    amount: string
-  ) => {
-    // Check page break
-    if (y + rowHeight > pageHeight - 50) {
-      pdf.addPage();
-      y = margin;
-    }
-
-    // Draw cell boxes
-    pdf.setFillColor(255, 255, 255);
-    for (let i = 0; i < cW.length; i++) {
-      pdf.roundedRect(colX[i], y, cW[i], rowHeight, 1.5, 1.5, 'FD');
-    }
-
-    if (hasGst) {
-      // S.No
-      pdf.setFont('helvetica', 'normal');
-      pdf.setTextColor(40, 40, 40);
-      pdf.text(sno, colX[0] + cW[0] / 2, y + 4.6, { align: 'center' });
-
-      // DESCRIPTION
-      pdf.setFont('helvetica', 'bold');
-      const truncatedDesc = desc.length > 34 ? desc.substring(0, 32) + '..' : desc;
-      pdf.text(truncatedDesc, colX[1] + 2.5, y + 4.6);
-
-      // HSN
-      pdf.setFont('helvetica', 'normal');
-      pdf.text(hsn, colX[2] + cW[2] / 2, y + 4.6, { align: 'center' });
-
-      // Sqft
-      pdf.text(sqft, colX[3] + cW[3] / 2, y + 4.6, { align: 'center' });
-
-      // Qty
-      pdf.text(qty, colX[4] + cW[4] / 2, y + 4.6, { align: 'center' });
-
-      // Price
-      pdf.text(price, colX[5] + cW[5] / 2, y + 4.6, { align: 'center' });
-
-      // Amount
-      pdf.setFont('helvetica', 'bold');
-      pdf.text(amount, colX[6] + cW[6] / 2, y + 4.6, { align: 'center' });
-    } else {
-      // S.No
-      pdf.setFont('helvetica', 'normal');
-      pdf.setTextColor(40, 40, 40);
-      pdf.text(sno, colX[0] + cW[0] / 2, y + 4.6, { align: 'center' });
-
-      // DESCRIPTION
-      pdf.setFont('helvetica', 'bold');
-      const truncatedDesc = desc.length > 40 ? desc.substring(0, 38) + '..' : desc;
-      pdf.text(truncatedDesc, colX[1] + 3, y + 4.6);
-
-      // Sqft
-      pdf.setFont('helvetica', 'normal');
-      pdf.text(sqft, colX[2] + cW[2] / 2, y + 4.6, { align: 'center' });
-
-      // Qty
-      pdf.text(qty, colX[3] + cW[3] / 2, y + 4.6, { align: 'center' });
-
-      // Price
-      pdf.text(price, colX[4] + cW[4] / 2, y + 4.6, { align: 'center' });
-
-      // Amount
-      pdf.setFont('helvetica', 'bold');
-      pdf.text(amount, colX[5] + cW[5] / 2, y + 4.6, { align: 'center' });
-    }
-
-    y += rowHeight + 1.6;
-  };
-
-  // Render Items
+  // Prepare rows
+  const rows: { sno: string; desc: string; hsn: string; sqft: string; qty: string; price: string; amount: string }[] = [];
   doc.items.forEach((item, idx) => {
     let desc = item.productName;
     if (item.calculationType === 'AREA' && item.width && item.height) {
       desc = `${item.width} x ${item.height} - Feet - ${item.productName}`;
     } else if (item.calculationType === 'PACKAGE') {
-      const packageUnits = item.packageSize ? ` (1 pkg = ${formatIndianNumber(item.packageSize)} ${item.packageUnit || 'flyers'})` : '';
+      const packageUnits = item.packageSize
+        ? ` (1 pkg = ${formatIndianNumber(item.packageSize)} ${item.packageUnit || 'flyers'})`
+        : '';
       desc = `${item.productName}${packageUnits}`;
     }
-
-    const sqft = item.calculationType === 'AREA' && item.area > 0 ? `${Math.round(item.area)}` : '-';
+    const sqft = item.calculationType === 'AREA' && item.area > 0
+      ? String(Math.round(item.area * 100) / 100)
+      : '-';
     let qty = `${item.quantity || 1}`;
     if (item.calculationType === 'PACKAGE') {
       qty = item.quantity === 1 ? '1 Pkg' : `${item.quantity} Pkgs`;
     } else if (item.calculationType === 'AREA') {
-      qty = '-';
+      qty = item.quantity && item.quantity > 1 ? String(item.quantity) : '-';
     }
 
-    const price = formatIndianNumber(item.rate);
-    const amount = formatIndianNumber(item.amount);
-    const hsn = item.hsnCode || '998314';
-
-    drawTableRow(`${idx + 1}`, desc, hsn, sqft, qty, price, amount);
+    rows.push({
+      sno: String(idx + 1),
+      desc,
+      hsn: item.hsnCode || '998314',
+      sqft,
+      qty,
+      price: formatIndianNumber(item.rate),
+      amount: formatIndianNumber(item.amount),
+    });
   });
 
-  // Render Additional Charges (e.g. Transport & Installation)
   if (doc.additionalCharges) {
     doc.additionalCharges.forEach((chg, cIdx) => {
-      const sno = `${doc.items.length + cIdx + 1}`;
-      const desc = chg.label;
-      const amount = formatIndianNumber(chg.amount);
-      drawTableRow(sno, desc, '-', '-', '-', '-', amount);
+      rows.push({
+        sno: String(doc.items.length + cIdx + 1),
+        desc: chg.label,
+        hsn: '-',
+        sqft: '-',
+        qty: '-',
+        price: '-',
+        amount: formatIndianNumber(chg.amount),
+      });
     });
   }
 
-  y += 2;
+  const minRows = hasGst ? 11 : 12;
+  const totalDataRows = Math.max(rows.length, minRows);
+  const bodyHeight = totalDataRows * rowH;
 
-  // ===================== 5. TOTAL ROW & GST =====================
-  const totalBoxWidth = 36;
-  const totalBoxHeight = 8.5;
-  const totalBoxX = rightEdge - totalBoxWidth;
-
-  if (hasGst) {
-    pdf.setFontSize(7.5);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(60, 60, 60);
-    const taxSubtotal = doc.subtotal + (doc.additionalChargesTotal || 0) - (doc.discountAmount || 0);
-    pdf.text(`Taxable: Rs. ${formatIndianNumber(taxSubtotal)} | GST (${doc.gstPercentage || 18}%): Rs. ${formatIndianNumber(doc.gstAmount || 0)}`, rightEdge, y + 2, { align: 'right' });
-    y += 5;
+  // Draw Centered Watermark inside Table Body FIRST so text and gridlines sit cleanly on top
+  try {
+    const wmSize = 95;
+    const wmX = pageWidth / 2 - wmSize / 2;
+    const wmY = tableStartY + tableHeaderH + (bodyHeight - wmSize) / 2;
+    pdf.addImage(ADDIMPREZ_WATERMARK_BASE64, 'PNG', wmX, wmY, wmSize, wmSize);
+  } catch {
+    // skip if image missing
   }
 
-  pdf.setTextColor(20, 20, 20);
+  // Draw Header Row
+  pdf.setFillColor(headerGrey[0], headerGrey[1], headerGrey[2]);
+  pdf.setDrawColor(borderGrey[0], borderGrey[1], borderGrey[2]);
+  pdf.setLineWidth(0.25);
+  pdf.rect(margin, y, contentWidth, tableHeaderH, 'FD');
+
+  pdf.setTextColor(dark[0], dark[1], dark[2]);
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(11);
-  pdf.text('Total', totalBoxX - 4, y + 5.8, { align: 'right' });
+  pdf.setFontSize(8.8);
 
-  // Rounded Box for Total
-  pdf.setFillColor(255, 255, 255);
-  pdf.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
-  pdf.roundedRect(totalBoxX, y, totalBoxWidth, totalBoxHeight, 2, 2, 'FD');
+  const headers = hasGst
+    ? ['S.No.', 'Description of Goods', 'HSN', 'Total Sqft', 'Qty', 'Price', 'Amount']
+    : ['S.No.', 'Description of Goods', 'Total Sqft', 'Qty', 'Price', 'Amount'];
 
-  pdf.setFontSize(11);
-  pdf.setTextColor(20, 20, 20);
-  pdf.text(`${formatIndianNumber(doc.grandTotal)}/-`, totalBoxX + totalBoxWidth / 2, y + 5.8, {
+  for (let i = 0; i < cW.length; i++) {
+    pdf.rect(colX[i], y, cW[i], tableHeaderH, 'S');
+    pdf.text(headers[i], colX[i] + cW[i] / 2, y + 6.0, { align: 'center' });
+  }
+  y += tableHeaderH;
+
+  // Draw Data + Blank Filler Rows
+  pdf.setFontSize(8.6);
+  for (let r = 0; r < totalDataRows; r++) {
+    // Draw horizontal/vertical cell borders (no fill so watermark remains visible!)
+    for (let i = 0; i < cW.length; i++) {
+      pdf.rect(colX[i], y, cW[i], rowH, 'S');
+    }
+
+    if (r < rows.length) {
+      const row = rows[r];
+      pdf.setTextColor(dark[0], dark[1], dark[2]);
+      pdf.setFont('helvetica', 'bold');
+
+      if (hasGst) {
+        pdf.text(row.sno, colX[0] + cW[0] / 2, y + 5.7, { align: 'center' });
+        const dTxt = row.desc.length > 40 ? row.desc.substring(0, 38) + '..' : row.desc;
+        pdf.text(dTxt, colX[1] + 2.5, y + 5.7);
+        pdf.setFont('helvetica', 'normal');
+        pdf.text(row.hsn, colX[2] + cW[2] / 2, y + 5.7, { align: 'center' });
+        pdf.setFont('helvetica', 'bold');
+        pdf.text(row.sqft, colX[3] + cW[3] / 2, y + 5.7, { align: 'center' });
+        pdf.text(row.qty, colX[4] + cW[4] / 2, y + 5.7, { align: 'center' });
+        pdf.text(row.price, colX[5] + cW[5] / 2, y + 5.7, { align: 'center' });
+        pdf.text(row.amount, colX[6] + cW[6] - 3, y + 5.7, { align: 'right' });
+      } else {
+        pdf.text(row.sno, colX[0] + cW[0] / 2, y + 5.7, { align: 'center' });
+        const dTxt = row.desc.length > 44 ? row.desc.substring(0, 42) + '..' : row.desc;
+        pdf.text(dTxt, colX[1] + 2.8, y + 5.7);
+        pdf.text(row.sqft, colX[2] + cW[2] / 2, y + 5.7, { align: 'center' });
+        pdf.text(row.qty, colX[3] + cW[3] / 2, y + 5.7, { align: 'center' });
+        pdf.text(row.price, colX[4] + cW[4] / 2, y + 5.7, { align: 'center' });
+        pdf.text(row.amount, colX[5] + cW[5] - 3, y + 5.7, { align: 'right' });
+      }
+    }
+    y += rowH;
+  }
+
+  // Optional Discount Row inside Table
+  if (hasDiscount) {
+    const dRowH = 8.5;
+    for (let i = 0; i < cW.length; i++) {
+      pdf.rect(colX[i], y, cW[i], dRowH, 'S');
+    }
+    const labelCol = cW.length - 2;
+    const amtCol = cW.length - 1;
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(8.2);
+    pdf.text('Discount', colX[labelCol] + cW[labelCol] / 2, y + 5.5, { align: 'center' });
+    pdf.text(`-${formatIndianNumber(doc.discountAmount)}`, colX[amtCol] + cW[amtCol] - 3, y + 5.5, { align: 'right' });
+    y += dRowH;
+  }
+
+  // GST Rows (CGST / SGST) matching Quotation reference template
+  if (hasGst) {
+    const gstRowH = 8.8;
+    const labelCol = cW.length - 2;
+    const amtCol = cW.length - 1;
+    const halfGstAmt = formatIndianNumber(doc.gstAmount ? doc.gstAmount / 2 : 0);
+
+    // CGST
+    for (let i = 0; i < cW.length; i++) {
+      pdf.rect(colX[i], y, cW[i], gstRowH, 'S');
+    }
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(8.5);
+    pdf.text(`CGST (${halfGstPct}%)`, colX[labelCol] + cW[labelCol] / 2, y + 5.6, { align: 'center' });
+    pdf.text(halfGstAmt, colX[amtCol] + cW[amtCol] - 3, y + 5.6, { align: 'right' });
+    y += gstRowH;
+
+    // SGST
+    for (let i = 0; i < cW.length; i++) {
+      pdf.rect(colX[i], y, cW[i], gstRowH, 'S');
+    }
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(8.5);
+    pdf.text(`SGST (${halfGstPct}%)`, colX[labelCol] + cW[labelCol] / 2, y + 5.6, { align: 'center' });
+    pdf.text(halfGstAmt, colX[amtCol] + cW[amtCol] - 3, y + 5.6, { align: 'right' });
+    y += gstRowH;
+  }
+
+  // Grand Total Row Inside Table
+  const totalRowH = 12.5;
+  const lastIdx = cW.length - 1;
+  const leftSpanW = contentWidth - cW[lastIdx];
+  pdf.rect(margin, y, leftSpanW, totalRowH, 'S');
+  pdf.rect(colX[lastIdx], y, cW[lastIdx], totalRowH, 'S');
+
+  pdf.setTextColor(dark[0], dark[1], dark[2]);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(10.5);
+  pdf.text('Total', colX[lastIdx] - 5, y + 7.8, { align: 'right' });
+
+  pdf.setFontSize(15.5);
+  pdf.text(`${formatIndianNumber(doc.grandTotal)}/-`, colX[lastIdx] + cW[lastIdx] / 2, y + 8.3, {
     align: 'center',
   });
+  y += totalRowH;
 
-  y += totalBoxHeight + 4;
+  // ===================== 5. AMOUNT IN WORDS & FOR ADDIMPREZ =====================
+  if (isCashBill || isInvoice) {
+    y += 10;
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(9.2);
+    pdf.setTextColor(dark[0], dark[1], dark[2]);
+    pdf.text('Amount In Words', margin, y);
+    drawDottedLine(pdf, margin + 30, rightEdge, y + 0.6, 1.25);
 
-  // ===================== 5.5 PRODUCT SHOWCASE IMAGE (IF PRESENT) =====================
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8.5);
+    pdf.text(numberToIndianWords(doc.grandTotal), margin + 33, y - 0.8);
+
+    y += 12;
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(13.5);
+    const forText = 'For ';
+    const brandText = 'addimprez';
+    const brandW = pdf.getTextWidth(brandText);
+    pdf.setFont('helvetica', 'bold');
+    const boldBrandW = pdf.getTextWidth(brandText);
+    pdf.text(brandText, rightEdge, y, { align: 'right' });
+    pdf.setFont('helvetica', 'normal');
+    pdf.text(forText, rightEdge - boldBrandW, y, { align: 'right' });
+    void brandW;
+  }
+
+  // ===================== 5.5 OPTIONAL SHOWCASE IMAGE =====================
   if (doc.showcaseImage && doc.showcaseImage.startsWith('data:image')) {
     try {
-      const imgWidth = 70;
-      const imgHeight = 35;
-      const imgX = margin;
-      if (y + imgHeight > pageHeight - 40) {
-        pdf.addPage();
-        y = margin;
+      const imgWidth = 65;
+      const imgHeight = 32;
+      if (y + imgHeight + 8 < pageHeight - 40) {
+        y += 6;
+        pdf.setFontSize(7);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setTextColor(100, 100, 100);
+        pdf.text('DESIGN REFERENCE & PRODUCT SHOWCASE:', margin, y + 2.5);
+        pdf.addImage(doc.showcaseImage, 'JPEG', margin, y + 4, imgWidth, imgHeight);
       }
-      pdf.setFontSize(7);
-      pdf.setFont('helvetica', 'bold');
-      pdf.setTextColor(100, 100, 100);
-      pdf.text('DESIGN / PRODUCT SHOWCASE:', imgX, y + 3);
-      pdf.addImage(doc.showcaseImage, 'JPEG', imgX, y + 4, imgWidth, imgHeight);
-      y += imgHeight + 7;
-    } catch (e) {
-      console.warn('Could not add showcase image to PDF', e);
+    } catch {
+      // ignore invalid showcase image
     }
   }
 
-  // ===================== 6. TERMS & CONDITION =====================
-  pdf.setTextColor(220, 38, 38); // Bold red
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(9.5);
-  pdf.text('Terms & Condition*', margin, y);
-
-  y += 4.5;
-  pdf.setTextColor(40, 40, 40);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(7.5);
-
-  const defaultTerms = [
-    '* Scaffolding Customer Risk',
-    '* Vehicle Rent Customer Risk',
-    '* Designing Charge Separate.',
-    '* Installation Charge Separate.',
-    '* 80% Advance Before Work Starts.',
-    '* Amount May Be Varied For Some Critical Works.',
-    '* MS Work Price Per Kg Cannot Be Mention Until We Finish The Work'
-  ];
-
-  const terms =
-    doc.termsAndConditions && doc.termsAndConditions.length > 0
-      ? doc.termsAndConditions
-      : defaultTerms;
-
-  terms.slice(0, 7).forEach(term => {
-    const cleanTerm = term.replace(/^\*\s*/, '');
-    pdf.text(`* ${cleanTerm}`, margin + 1, y);
-    y += 3.6;
-  });
-
-  // Pin footer to bottom of page (Letter Pad Style)
-  const bottomFooterY = pageHeight - 20;
-  if (y < bottomFooterY - 7) {
-    y = bottomFooterY - 7;
+  // ===================== 6. BOTTOM FOOTER (Collage + Grey Services Bar) =====================
+  const footerBaseY = pageHeight - 11;
+  const collageW = 58;
+  const collageH = 29; // maintains 342x171 aspect ratio
+  try {
+    pdf.addImage(ADDIMPREZ_FOOTER_GRAPHIC_BASE64, 'PNG', margin, footerBaseY - collageH + 1, collageW, collageH);
+  } catch {
+    // skip if missing
   }
 
-  // ===================== 7. BOTTOM BLUE LINE =====================
-  pdf.setFillColor(cyanColor[0], cyanColor[1], cyanColor[2]);
-  pdf.roundedRect(margin, y, contentWidth, 1.0, 0.5, 0.5, 'F');
+  const barX = margin + collageW + 4;
+  const barW = rightEdge - barX;
+  const barH = 7;
+  const barY = footerBaseY - barH - 2;
+  pdf.setFillColor(footerGrey[0], footerGrey[1], footerGrey[2]);
+  pdf.rect(barX, barY, barW, barH, 'F');
 
-  y += 4.2;
-
-  // ===================== 8. 3-LINE SERVICE CATALOG FOOTER =====================
-  // Exact 3-line service catalog from uploaded reference IMG-20260920-WA0191.jpg
+  pdf.setTextColor(dark[0], dark[1], dark[2]);
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(7.2);
-  pdf.setTextColor(40, 40, 40);
+  pdf.setFontSize(7.6);
   pdf.text(
-    'Graphic Design   |   Logo   |   LED Signs   |   ACP Elevation   |   Flex Board',
-    pageWidth / 2,
-    y,
-    { align: 'center' }
-  );
-
-  y += 3.4;
-  pdf.text(
-    'Advertisement   |   Vinyl Sticker   |   Standee   |   Brochures   |   Visiting Card',
-    pageWidth / 2,
-    y,
-    { align: 'center' }
-  );
-
-  y += 3.4;
-  pdf.text(
-    'Printing   |   Painting   |   Pre-Ink Stamps   |   Bill Book   |   Letter Head   |   ID card',
-    pageWidth / 2,
-    y,
+    'Designing | Printing | Branding | Led Sign | Stickers | Cards | Stamps',
+    barX + barW / 2,
+    barY + 4.7,
     { align: 'center' }
   );
 
@@ -434,13 +561,16 @@ export function generateBillPdf(doc: BillDocument, settings: BusinessSettings): 
  * Downloads or saves the generated PDF to user device.
  */
 export async function downloadBillPdf(
-  doc: BillDocument, 
-  settings: BusinessSettings
+  doc: BillDocument,
+  settings: BusinessSettings,
+  overrideDocType?: DocumentType
 ): Promise<{ success: boolean; message: string }> {
+  const effectiveType = overrideDocType || doc.documentType;
   try {
-    const pdf = generateBillPdf(doc, settings);
+    const liveLogo = await getLiveLogoBase64();
+    const pdf = generateBillPdf(doc, settings, liveLogo, effectiveType);
     const cleanNum = doc.documentNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
-    const fileName = `${cleanNum}_${doc.documentType.toLowerCase()}.pdf`;
+    const fileName = `${cleanNum}_${effectiveType.toLowerCase()}.pdf`;
 
     if (Capacitor.isNativePlatform()) {
       const base64Data = pdf.output('datauristring').split(',')[1];
@@ -453,22 +583,21 @@ export async function downloadBillPdf(
 
       await Share.share({
         title: fileName,
-        text: `${doc.documentNumber} - ${doc.customerName || 'Pixel Graphic Bill'}`,
+        text: `${doc.documentNumber} - ${doc.customerName || 'addimprez Document'}`,
         url: result.uri,
         dialogTitle: 'Save PDF to Device or Drive',
       });
       return { success: true, message: 'PDF generated successfully' };
     }
 
-    // Web browser standard download
     pdf.save(fileName);
     return { success: true, message: 'PDF downloaded' };
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error in downloadBillPdf:', err);
     try {
-      const pdf = generateBillPdf(doc, settings);
+      const pdf = generateBillPdf(doc, settings, undefined, effectiveType);
       const cleanNum = doc.documentNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
-      const fileName = `${cleanNum}_${doc.documentType.toLowerCase()}.pdf`;
+      const fileName = `${cleanNum}_${effectiveType.toLowerCase()}.pdf`;
       const blob = pdf.output('blob');
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -489,13 +618,14 @@ export async function downloadBillPdf(
 }
 
 /**
- * Exports the letterpad quotation or bill as a high-resolution PNG / JPG image
- * using html2canvas, maintaining exact layout, watermark, and branding.
+ * Exports the letterpad quotation, cash bill, or invoice as a high-resolution PNG image.
  */
 export async function downloadBillAsImage(
   doc: BillDocument,
-  elementId: string = 'letterpad-bill-container'
+  elementId: string = 'letterpad-bill-container',
+  overrideDocType?: DocumentType
 ): Promise<{ success: boolean; message: string }> {
+  const effectiveType = overrideDocType || doc.documentType;
   try {
     const el = document.getElementById(elementId);
     if (!el) {
@@ -510,7 +640,7 @@ export async function downloadBillAsImage(
     });
 
     const cleanNum = doc.documentNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
-    const fileName = `${cleanNum}_${doc.documentType.toLowerCase()}.png`;
+    const fileName = `${cleanNum}_${effectiveType.toLowerCase()}.png`;
 
     if (Capacitor.isNativePlatform()) {
       const base64Data = canvas.toDataURL('image/png').split(',')[1];
@@ -523,14 +653,13 @@ export async function downloadBillAsImage(
 
       await Share.share({
         title: fileName,
-        text: `${doc.documentNumber} - ${doc.customerName || 'Pixel Graphic'}`,
+        text: `${doc.documentNumber} - ${doc.customerName || 'addimprez'}`,
         url: result.uri,
-        dialogTitle: 'Save / Share Quotation Image',
+        dialogTitle: 'Save / Share Document Image',
       });
       return { success: true, message: 'Image exported successfully' };
     }
 
-    // Web download
     const link = document.createElement('a');
     link.download = fileName;
     link.href = canvas.toDataURL('image/png');
@@ -540,20 +669,40 @@ export async function downloadBillAsImage(
       document.body.removeChild(link);
     }, 1000);
     return { success: true, message: 'Image downloaded' };
-  } catch (err: any) {
+  } catch (err) {
     console.error('Failed to export bill as image', err);
     return { success: false, message: 'Failed to generate image' };
   }
 }
 
-export function getPdfBlobUrl(doc: BillDocument, settings: BusinessSettings): string {
-  const pdf = generateBillPdf(doc, settings);
+export function getPdfBlobUrl(
+  doc: BillDocument,
+  settings: BusinessSettings,
+  overrideDocType?: DocumentType
+): string {
+  const pdf = generateBillPdf(doc, settings, undefined, overrideDocType);
   const blob = pdf.output('blob');
   return URL.createObjectURL(blob);
 }
 
-export function openPdfInNewTab(doc: BillDocument, settings: BusinessSettings): void {
-  const pdf = generateBillPdf(doc, settings);
+export async function getPdfBlobUrlAsync(
+  doc: BillDocument,
+  settings: BusinessSettings,
+  overrideDocType?: DocumentType
+): Promise<string> {
+  const liveLogo = await getLiveLogoBase64();
+  const pdf = generateBillPdf(doc, settings, liveLogo, overrideDocType);
+  const blob = pdf.output('blob');
+  return URL.createObjectURL(blob);
+}
+
+export async function openPdfInNewTab(
+  doc: BillDocument,
+  settings: BusinessSettings,
+  overrideDocType?: DocumentType
+): Promise<void> {
+  const liveLogo = await getLiveLogoBase64();
+  const pdf = generateBillPdf(doc, settings, liveLogo, overrideDocType);
   const blob = pdf.output('blob');
   const url = URL.createObjectURL(blob);
   window.open(url, '_blank');
@@ -565,14 +714,17 @@ export function getPdfDataUrl(doc: BillDocument, settings: BusinessSettings): st
 }
 
 export async function printBillPdf(
-  doc: BillDocument, 
-  settings: BusinessSettings
+  doc: BillDocument,
+  settings: BusinessSettings,
+  overrideDocType?: DocumentType
 ): Promise<{ success: boolean; message: string }> {
+  const effectiveType = overrideDocType || doc.documentType;
   try {
     if (Capacitor.isNativePlatform()) {
-      const pdf = generateBillPdf(doc, settings);
+      const liveLogo = await getLiveLogoBase64();
+      const pdf = generateBillPdf(doc, settings, liveLogo, effectiveType);
       const cleanNum = doc.documentNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
-      const fileName = `${cleanNum}_${doc.documentType.toLowerCase()}.pdf`;
+      const fileName = `${cleanNum}_${effectiveType.toLowerCase()}.pdf`;
       const base64Data = pdf.output('datauristring').split(',')[1];
 
       const result = await Filesystem.writeFile({
@@ -591,14 +743,13 @@ export async function printBillPdf(
       return { success: true, message: 'Print sheet opened' };
     }
 
-    // Web browser: window.print() prints the clean HTML letterpad!
     if (typeof window !== 'undefined') {
       window.print();
       return { success: true, message: 'Print dialog opened' };
     }
 
     return { success: false, message: 'Print not supported' };
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error in printBillPdf:', err);
     if (typeof window !== 'undefined') {
       window.print();
@@ -608,15 +759,18 @@ export async function printBillPdf(
 }
 
 export async function shareBillPdfFile(
-  doc: BillDocument, 
-  settings: BusinessSettings
+  doc: BillDocument,
+  settings: BusinessSettings,
+  overrideDocType?: DocumentType
 ): Promise<boolean> {
+  const effectiveType = overrideDocType || doc.documentType;
   try {
-    const pdf = generateBillPdf(doc, settings);
+    const liveLogo = await getLiveLogoBase64();
+    const pdf = generateBillPdf(doc, settings, liveLogo, effectiveType);
     const cleanNum = doc.documentNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
-    const fileName = `${cleanNum}_${doc.documentType.toLowerCase()}.pdf`;
-    const isInvoice = doc.documentType === 'INVOICE';
-    const msgSummary = `${isInvoice ? 'Invoice' : 'Quotation'} ${doc.documentNumber} from Pixel Graphic for Rs. ${formatIndianNumber(doc.grandTotal)}/-`;
+    const fileName = `${cleanNum}_${effectiveType.toLowerCase()}.pdf`;
+    const label = getDocumentTypeTitle(effectiveType);
+    const msgSummary = `${label} ${doc.documentNumber} from addimprez for Rs. ${formatIndianNumber(doc.grandTotal)}/-`;
 
     if (Capacitor.isNativePlatform()) {
       const base64Data = pdf.output('datauristring').split(',')[1];
@@ -636,7 +790,6 @@ export async function shareBillPdfFile(
       return true;
     }
 
-    // Web navigator share if supported
     if (navigator.share) {
       const blob = pdf.output('blob');
       const file = new File([blob], fileName, { type: 'application/pdf' });
@@ -650,8 +803,7 @@ export async function shareBillPdfFile(
       }
     }
 
-    // Fallback: download PDF
-    await downloadBillPdf(doc, settings);
+    await downloadBillPdf(doc, settings, effectiveType);
     return true;
   } catch (err) {
     console.error('Error sharing PDF file:', err);
@@ -659,62 +811,71 @@ export async function shareBillPdfFile(
   }
 }
 
-export function buildWhatsAppMessage(doc: BillDocument, settings: BusinessSettings): string {
-  const isInvoice = doc.documentType === 'INVOICE';
+export function buildWhatsAppMessage(
+  doc: BillDocument,
+  settings: BusinessSettings,
+  overrideDocType?: DocumentType
+): string {
+  const effectiveType = overrideDocType || doc.documentType;
+  const label = getDocumentTypeTitle(effectiveType).toUpperCase();
+  const isBill = effectiveType === 'INVOICE' || effectiveType === 'CASH_BILL';
   const shareableLink = getShareableBillUrl(doc);
 
   const lines = [
-    `*${isInvoice ? 'TAX INVOICE' : 'QUOTATION'} - ADDIMPREZ*`,
+    `*${label} - ADDIMPREZ*`,
     `No: ${doc.documentNumber}`,
     `Date: ${formatLetterpadDate(doc.date)}`,
     `Customer: ${doc.customerName || 'Valued Client'}`,
     `--------------------------------`,
     `*Total Amount: Rs. ${formatIndianNumber(doc.grandTotal)}/-*`,
-    isInvoice 
+    isBill
       ? (doc.balanceDue <= 0 ? `Payment Status: PAID` : `Balance Due: Rs. ${formatIndianNumber(doc.balanceDue)}/-`)
-      : `Advance Required: 80% Before Work Starts`,
+      : `Thank you for your enquiry!`,
     `--------------------------------`,
     `View & Download Document:`,
     shareableLink,
     `--------------------------------`,
     `*addimprez* - create the dreams...`,
-    `286, D.B Road, R.S Puram, Coimbatore - 641 002`,
-    `Phone: 95 6666 4663, 95 6632 9666`,
-    `Email: addimprez.cbe@gmail.com`
+    `${settings.contactPerson || 'Abdulla Nowfal.M'}`,
+    `${settings.address || '58/1, K.G Layout, Ukkadam, Coimbatore - 23.'}`,
+    `Phone: ${settings.phone || '9566 664 663'}`,
+    `Email: ${settings.email || 'addimprez@gmail.com'}`,
   ];
 
   return lines.join('\n');
 }
 
 export function shareViaWhatsAppDirect(
-  doc: BillDocument, 
+  doc: BillDocument,
   settings: BusinessSettings,
-  recipientMobile: string
+  recipientMobile: string,
+  overrideDocType?: DocumentType
 ): void {
   const cleanMobile = recipientMobile.replace(/\D/g, '');
-  const msg = buildWhatsAppMessage(doc, settings);
+  const msg = buildWhatsAppMessage(doc, settings, overrideDocType);
   const waUrl = `https://wa.me/91${cleanMobile.slice(-10)}?text=${encodeURIComponent(msg)}`;
   window.open(waUrl, '_blank');
 }
 
 export function shareViaWhatsAppContactPicker(
-  doc: BillDocument, 
-  settings: BusinessSettings
+  doc: BillDocument,
+  settings: BusinessSettings,
+  overrideDocType?: DocumentType
 ): void {
-  const msg = buildWhatsAppMessage(doc, settings);
+  const msg = buildWhatsAppMessage(doc, settings, overrideDocType);
   const waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
   window.open(waUrl, '_blank');
 }
 
 export function shareViaWhatsApp(
-  doc: BillDocument, 
+  doc: BillDocument,
   settings: BusinessSettings,
-  recipientMobile?: string
+  recipientMobile?: string,
+  overrideDocType?: DocumentType
 ): void {
   if (recipientMobile) {
-    shareViaWhatsAppDirect(doc, settings, recipientMobile);
+    shareViaWhatsAppDirect(doc, settings, recipientMobile, overrideDocType);
   } else {
-    shareViaWhatsAppContactPicker(doc, settings);
+    shareViaWhatsAppContactPicker(doc, settings, overrideDocType);
   }
 }
-

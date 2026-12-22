@@ -18,7 +18,8 @@ import {
   X,
   Upload,
   Sparkles,
-  CheckCircle2
+  CheckCircle2,
+  Banknote
 } from 'lucide-react';
 import { 
   BillDocument, 
@@ -30,7 +31,8 @@ import {
   Category, 
   BusinessSettings, 
   CalculationType,
-  PaymentMethod 
+  PaymentMethod,
+  DocumentType
 } from '../types';
 import { 
   calculateArea, 
@@ -42,7 +44,7 @@ import { generateNextNumber, saveProduct } from '../utils/storage';
 
 interface BillingScreenProps {
   initialDocument?: BillDocument | null;
-  defaultType?: 'QUOTATION' | 'INVOICE';
+  defaultType?: DocumentType;
   categories: Category[];
   products: Product[];
   customers: Customer[];
@@ -75,8 +77,8 @@ export function BillingScreen({
   onAddNewCustomer,
   onAddNewProduct
 }: BillingScreenProps) {
-  // Document Type: Quotation vs Invoice
-  const [docType, setDocType] = useState<'QUOTATION' | 'INVOICE'>(
+  // Document Type: Quotation vs Cash Bill vs Invoice
+  const [docType, setDocType] = useState<DocumentType>(
     initialDocument?.documentType || defaultType
   );
 
@@ -190,7 +192,7 @@ export function BillingScreen({
   });
 
   // Handle Document Type change
-  const handleDocTypeChange = (newType: 'QUOTATION' | 'INVOICE') => {
+  const handleDocTypeChange = (newType: DocumentType) => {
     if (newType === docType) return;
     setDocType(newType);
     if (!initialDocument) {
@@ -441,7 +443,7 @@ export function BillingScreen({
 
   // Construct Document Object
   const buildCurrentDocument = (): BillDocument => {
-    const isPaid = docType === 'INVOICE' && summary.balanceDue <= 0 && summary.grandTotal > 0;
+    const isPaid = (docType === 'INVOICE' || docType === 'CASH_BILL') && summary.balanceDue <= 0 && summary.grandTotal > 0;
     return {
       id: initialDocument?.id || `doc_${Date.now()}`,
       documentType: docType,
@@ -539,31 +541,43 @@ export function BillingScreen({
             <span>Back</span>
           </button>
 
-          {/* Quotation vs Tax Invoice Toggle */}
-          <div className="flex bg-slate-100 p-1 rounded-xl">
+          {/* Quotation vs Cash Bill vs Invoice Toggle */}
+          <div className="flex bg-slate-100 p-1 rounded-xl gap-0.5 flex-wrap">
             <button
               type="button"
               onClick={() => handleDocTypeChange('QUOTATION')}
-              className={`flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg transition ${
+              className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
                 docType === 'QUOTATION'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <FileText size={14} />
+              <FileText size={13} />
               <span>Quotation</span>
             </button>
             <button
               type="button"
-              onClick={() => handleDocTypeChange('INVOICE')}
-              className={`flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg transition ${
-                docType === 'INVOICE'
-                  ? 'bg-blue-600 text-white shadow-xs'
+              onClick={() => handleDocTypeChange('CASH_BILL')}
+              className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
+                docType === 'CASH_BILL'
+                  ? 'bg-[#e21e44] text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Receipt size={14} />
-              <span>Tax Invoice</span>
+              <Banknote size={13} />
+              <span>Cash Bill</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDocTypeChange('INVOICE')}
+              className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
+                docType === 'INVOICE'
+                  ? 'bg-[#2a68b1] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Receipt size={13} />
+              <span>Invoice</span>
             </button>
           </div>
         </div>
@@ -572,7 +586,7 @@ export function BillingScreen({
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-              {docType === 'INVOICE' ? 'Invoice No.' : 'Quote No.'}
+              {docType === 'INVOICE' ? 'Invoice No.' : docType === 'CASH_BILL' ? 'Bill No.' : 'Quote No.'}
             </label>
             <input
               type="text"
@@ -1479,11 +1493,11 @@ export function BillingScreen({
           </div>
         </div>
 
-        {/* Invoice Payment Status Selection (Requirement #15) */}
-        {docType === 'INVOICE' && (
+        {/* Bill / Invoice Payment Status Selection */}
+        {(docType === 'INVOICE' || docType === 'CASH_BILL') && (
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
             <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
-              Invoice Payment Status:
+              {docType === 'CASH_BILL' ? 'Cash Bill Payment Status:' : 'Invoice Payment Status:'}
             </span>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -1616,7 +1630,7 @@ export function BillingScreen({
             className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl text-xs font-black shadow-md transition"
           >
             <Save size={16} />
-            <span>Save {docType === 'INVOICE' ? 'Invoice' : 'Quotation'}</span>
+            <span>Save {docType === 'INVOICE' ? 'Invoice' : docType === 'CASH_BILL' ? 'Cash Bill' : 'Quotation'}</span>
           </button>
         </div>
       </div>

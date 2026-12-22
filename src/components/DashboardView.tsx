@@ -12,18 +12,17 @@ import {
   CheckCircle2, 
   AlertCircle,
   FileCheck,
-  Printer
+  Banknote
 } from 'lucide-react';
-import { BillDocument, Customer, BusinessSettings } from '../types';
+import { BillDocument, Customer, BusinessSettings, DocumentType } from '../types';
 import { formatCurrency, formatDate } from '../utils/calculations';
-import { shareViaWhatsApp } from '../utils/pdfGenerator';
 import { WhatsAppShareModal } from './WhatsAppShareModal';
 
 interface DashboardViewProps {
   documents: BillDocument[];
   customers: Customer[];
   settings: BusinessSettings;
-  onNewBilling: (type: 'QUOTATION' | 'INVOICE') => void;
+  onNewBilling: (type: DocumentType) => void;
   onSelectDocument: (doc: BillDocument) => void;
   onConvertToInvoice: (quotation: BillDocument) => void;
   onNavigateToTab: (tab: any) => void;
@@ -38,25 +37,25 @@ export function DashboardView({
   onConvertToInvoice,
   onNavigateToTab
 }: DashboardViewProps) {
-  const [filterType, setFilterType] = useState<'ALL' | 'INVOICE' | 'QUOTATION'>('ALL');
+  const [filterType, setFilterType] = useState<'ALL' | DocumentType>('ALL');
   const [shareDoc, setShareDoc] = useState<BillDocument | null>(null);
 
   // Compute metrics
   const todayStr = new Date().toISOString().split('T')[0];
 
   const todayBills = documents.filter(
-    d => d.documentType === 'INVOICE' && (d.date && d.date.startsWith(todayStr))
+    d => (d.documentType === 'INVOICE' || d.documentType === 'CASH_BILL') && (d.date && d.date.startsWith(todayStr))
   ).length;
 
   const todayQuotations = documents.filter(
     d => d.documentType === 'QUOTATION' && (d.date && d.date.startsWith(todayStr))
   ).length;
 
-  const invoices = documents.filter(d => d.documentType === 'INVOICE');
-  const paidInvoices = invoices.filter(d => d.isPaid || d.balanceDue <= 0);
-  const unpaidInvoices = invoices.filter(d => !d.isPaid && d.balanceDue > 0);
+  const bills = documents.filter(d => d.documentType === 'INVOICE' || d.documentType === 'CASH_BILL');
+  const paidInvoices = bills.filter(d => d.isPaid || d.balanceDue <= 0);
+  const unpaidInvoices = bills.filter(d => !d.isPaid && d.balanceDue > 0);
 
-  // Requirement #17: Earnings based strictly on PAID bills
+  // Earnings based strictly on PAID bills
   const totalReceivedEarnings = paidInvoices.reduce((sum, d) => sum + (d.grandTotal || 0), 0);
   const totalUnpaidAmount = unpaidInvoices.reduce((sum, d) => sum + (d.balanceDue || 0), 0);
   const paidBillCount = paidInvoices.length;
@@ -83,20 +82,27 @@ export function DashboardView({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
             <button
               onClick={() => onNewBilling('QUOTATION')}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white rounded-xl text-xs font-bold shadow transition"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white rounded-xl text-xs font-bold shadow transition cursor-pointer"
             >
               <FileText size={15} />
-              <span>+ New Quote</span>
+              <span>+ Quote</span>
+            </button>
+            <button
+              onClick={() => onNewBilling('CASH_BILL')}
+              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 bg-[#e21e44] hover:bg-rose-600 active:scale-95 text-white rounded-xl text-xs font-bold shadow transition cursor-pointer"
+            >
+              <Banknote size={15} />
+              <span>+ Cash Bill</span>
             </button>
             <button
               onClick={() => onNewBilling('INVOICE')}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white rounded-xl text-xs font-bold shadow transition"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 bg-[#2a68b1] hover:bg-blue-600 active:scale-95 text-white rounded-xl text-xs font-bold shadow transition cursor-pointer"
             >
               <Receipt size={15} />
-              <span>+ New Invoice</span>
+              <span>+ Invoice</span>
             </button>
           </div>
         </div>
@@ -182,30 +188,38 @@ export function DashboardView({
             <p className="text-xs text-slate-500">View, print, share, or convert recent invoices and quotations</p>
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto flex-wrap">
             <button
               onClick={() => setFilterType('ALL')}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition ${
+              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                 filterType === 'ALL' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               All ({documents.length})
             </button>
             <button
-              onClick={() => setFilterType('INVOICE')}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition ${
-                filterType === 'INVOICE' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Invoices
-            </button>
-            <button
               onClick={() => setFilterType('QUOTATION')}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition ${
+              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                 filterType === 'QUOTATION' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Quotations
+            </button>
+            <button
+              onClick={() => setFilterType('CASH_BILL')}
+              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                filterType === 'CASH_BILL' ? 'bg-white text-[#e21e44] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Cash Bills
+            </button>
+            <button
+              onClick={() => setFilterType('INVOICE')}
+              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                filterType === 'INVOICE' ? 'bg-white text-[#2a68b1] shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Invoices
             </button>
           </div>
         </div>
@@ -218,18 +232,24 @@ export function DashboardView({
             </div>
             <h4 className="text-sm font-bold text-slate-800">No records found</h4>
             <p className="text-xs text-slate-500 max-w-xs mx-auto mt-1 mb-4">
-              Start by creating your first quotation or invoice using the PDF pricing database.
+              Start by creating your first quotation, cash bill, or invoice using the pricing database.
             </p>
-            <div className="flex items-center justify-center gap-2">
+            <div className="flex items-center justify-center gap-2 flex-wrap">
               <button
                 onClick={() => onNewBilling('QUOTATION')}
-                className="px-3.5 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-700 transition"
+                className="px-3.5 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-700 transition cursor-pointer"
               >
                 Create Quotation
               </button>
               <button
+                onClick={() => onNewBilling('CASH_BILL')}
+                className="px-3.5 py-2 bg-[#e21e44] text-white text-xs font-semibold rounded-xl hover:bg-rose-700 transition cursor-pointer"
+              >
+                Create Cash Bill
+              </button>
+              <button
                 onClick={() => onNewBilling('INVOICE')}
-                className="px-3.5 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl hover:bg-slate-800 transition"
+                className="px-3.5 py-2 bg-[#2a68b1] text-white text-xs font-semibold rounded-xl hover:bg-blue-700 transition cursor-pointer"
               >
                 Create Invoice
               </button>
@@ -239,9 +259,12 @@ export function DashboardView({
           <div className="divide-y divide-slate-100">
             {recentDocs.map(doc => {
               const isInvoice = doc.documentType === 'INVOICE';
+              const isCashBill = doc.documentType === 'CASH_BILL';
+              const isBill = isInvoice || isCashBill;
               const isPaid = doc.balanceDue <= 0 && doc.grandTotal > 0;
               const isPartial = doc.advancePaid > 0 && doc.balanceDue > 0;
               const isConverted = !!doc.convertedToInvoiceId;
+              const typeBadge = isCashBill ? 'CASH BILL' : doc.documentType;
 
               return (
                 <div
@@ -253,9 +276,13 @@ export function DashboardView({
                     className="flex items-start gap-3 cursor-pointer flex-1 min-w-0"
                   >
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                      isInvoice ? 'bg-blue-50 text-blue-700' : 'bg-indigo-50 text-indigo-700'
+                      isCashBill
+                        ? 'bg-rose-50 text-[#e21e44]'
+                        : isInvoice
+                        ? 'bg-blue-50 text-[#2a68b1]'
+                        : 'bg-indigo-50 text-indigo-700'
                     }`}>
-                      {isInvoice ? <Receipt size={20} /> : <FileText size={20} />}
+                      {isCashBill ? <Banknote size={20} /> : isInvoice ? <Receipt size={20} /> : <FileText size={20} />}
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -265,11 +292,13 @@ export function DashboardView({
                         </span>
                         
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                          isInvoice 
+                          isCashBill
+                            ? 'bg-rose-100 text-rose-800'
+                            : isInvoice 
                             ? 'bg-blue-100 text-blue-800' 
                             : 'bg-indigo-100 text-indigo-800'
                         }`}>
-                          {doc.documentType}
+                          {typeBadge}
                         </span>
 
                         {isConverted && (
@@ -278,7 +307,7 @@ export function DashboardView({
                           </span>
                         )}
 
-                        {isInvoice && (
+                        {isBill && (
                           <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${
                             isPaid 
                               ? 'bg-emerald-100 text-emerald-800' 
@@ -322,11 +351,11 @@ export function DashboardView({
 
                     <div className="flex items-center gap-1">
                       {/* One-tap Convert Quotation -> Invoice button */}
-                      {!isInvoice && !isConverted && (
+                      {!isBill && !isConverted && (
                         <button
                           onClick={() => onConvertToInvoice(doc)}
                           className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition flex items-center gap-1"
-                          title="Convert this quotation directly into a tax invoice"
+                          title="Convert this quotation directly into an invoice"
                         >
                           <Receipt size={13} />
                           <span className="hidden md:inline">To Invoice</span>

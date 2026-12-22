@@ -7,7 +7,8 @@ import {
   Users, 
   Tag, 
   Phone, 
-  ArrowRight 
+  ArrowRight,
+  Banknote
 } from 'lucide-react';
 import { BillDocument, Customer, Product } from '../types';
 import { formatCurrency, formatDate } from '../utils/calculations';
@@ -127,8 +128,20 @@ export function GlobalSearchModal({
                         className="p-2 hover:bg-indigo-50/60 rounded-xl cursor-pointer transition flex items-center justify-between gap-2"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className={`p-1 rounded ${doc.documentType === 'INVOICE' ? 'bg-blue-100 text-blue-800' : 'bg-indigo-100 text-indigo-800'}`}>
-                            {doc.documentType === 'INVOICE' ? <Receipt size={14} /> : <FileText size={14} />}
+                          <span className={`p-1 rounded ${
+                            doc.documentType === 'CASH_BILL'
+                              ? 'bg-rose-100 text-rose-800'
+                              : doc.documentType === 'INVOICE'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-indigo-100 text-indigo-800'
+                          }`}>
+                            {doc.documentType === 'CASH_BILL' ? (
+                              <Banknote size={14} />
+                            ) : doc.documentType === 'INVOICE' ? (
+                              <Receipt size={14} />
+                            ) : (
+                              <FileText size={14} />
+                            )}
                           </span>
                           <div className="truncate">
                             <span className="font-bold text-slate-900">{doc.documentNumber}</span>

@@ -3,7 +3,8 @@ import {
   Product, 
   Customer, 
   BillDocument, 
-  BusinessSettings 
+  BusinessSettings,
+  DocumentType
 } from '../types';
 import { 
   INITIAL_CATEGORIES, 
@@ -370,13 +371,26 @@ export function deleteDocument(docId: string): BillDocument[] {
 // --- Business Settings ---
 export function getBusinessSettings(): BusinessSettings {
   const settings = getStored<BusinessSettings>(STORAGE_KEYS.SETTINGS, INITIAL_BUSINESS_SETTINGS);
-  return { 
-    ...INITIAL_BUSINESS_SETTINGS, 
+  // Migrate legacy contact defaults to the uploaded addimprez template details
+  const isLegacyContact =
+    settings.email === 'addimprez.cbe@gmail.com' ||
+    settings.email === 'pixelgraphic.cbe@gmail.com' ||
+    (settings.address && settings.address.includes('286, D.B Road'));
+
+  return {
+    ...INITIAL_BUSINESS_SETTINGS,
     ...settings,
+    contactPerson: isLegacyContact ? INITIAL_BUSINESS_SETTINGS.contactPerson : (settings.contactPerson || INITIAL_BUSINESS_SETTINGS.contactPerson),
+    phone: isLegacyContact ? INITIAL_BUSINESS_SETTINGS.phone : (settings.phone || INITIAL_BUSINESS_SETTINGS.phone),
+    email: isLegacyContact ? INITIAL_BUSINESS_SETTINGS.email : (settings.email || INITIAL_BUSINESS_SETTINGS.email),
+    instagram: settings.instagram || INITIAL_BUSINESS_SETTINGS.instagram,
+    address: isLegacyContact ? INITIAL_BUSINESS_SETTINGS.address : (settings.address || INITIAL_BUSINESS_SETTINGS.address),
+    cashBillPrefix: settings.cashBillPrefix !== undefined ? settings.cashBillPrefix : '',
+    nextCashBillNumber: settings.nextCashBillNumber || 1,
     // Official company branding is permanently fixed per user directive:
     businessName: 'addimprez',
     tagline: 'create the dreams...',
-    logoUrl: '/assets/addimprez-logo.png'
+    logoUrl: '/assets/company-logo.png'
   };
 }
 
@@ -385,22 +399,29 @@ export function saveBusinessSettings(settings: BusinessSettings): void {
     ...settings,
     businessName: 'addimprez',
     tagline: 'create the dreams...',
-    logoUrl: '/assets/addimprez-logo.png'
+    logoUrl: '/assets/company-logo.png'
   };
   setStored(STORAGE_KEYS.SETTINGS, lockedSettings);
 }
 
-export function generateNextNumber(type: 'QUOTATION' | 'INVOICE'): { documentNumber: string; updatedSettings: BusinessSettings } {
+export function generateNextNumber(type: DocumentType): { documentNumber: string; updatedSettings: BusinessSettings } {
   const settings = getBusinessSettings();
   if (type === 'QUOTATION') {
     const num = settings.nextQuotationNumber || 101;
-    const documentNumber = `${settings.quotationPrefix || 'QT-'}${num}`;
+    const documentNumber = `${settings.quotationPrefix || 'ADD-QT-'}${num}`;
     const updatedSettings = { ...settings, nextQuotationNumber: num + 1 };
+    saveBusinessSettings(updatedSettings);
+    return { documentNumber, updatedSettings };
+  } else if (type === 'CASH_BILL') {
+    const num = settings.nextCashBillNumber || 1;
+    const padded = String(num).padStart(3, '0');
+    const documentNumber = `${settings.cashBillPrefix || ''}${padded}`;
+    const updatedSettings = { ...settings, nextCashBillNumber: num + 1 };
     saveBusinessSettings(updatedSettings);
     return { documentNumber, updatedSettings };
   } else {
     const num = settings.nextInvoiceNumber || 201;
-    const documentNumber = `${settings.invoicePrefix || 'INV-'}${num}`;
+    const documentNumber = `${settings.invoicePrefix || 'ADD-INV-'}${num}`;
     const updatedSettings = { ...settings, nextInvoiceNumber: num + 1 };
     saveBusinessSettings(updatedSettings);
     return { documentNumber, updatedSettings };
@@ -489,13 +510,16 @@ export function recordPayment(docId: string, payment: { id?: string; amount: num
   return updatedDoc;
 }
 
-// --- Convert Quotation to Invoice ---
-export function convertQuotationToInvoice(quotation: BillDocument): BillDocument {
-  const { documentNumber } = generateNextNumber('INVOICE');
-  const newInvoice: BillDocument = {
+// --- Convert Quotation to Invoice or Cash Bill ---
+export function convertQuotationToDocument(
+  quotation: BillDocument,
+  targetType: 'INVOICE' | 'CASH_BILL'
+): BillDocument {
+  const { documentNumber } = generateNextNumber(targetType);
+  const newDoc: BillDocument = {
     ...quotation,
-    id: `inv_${Date.now()}`,
-    documentType: 'INVOICE',
+    id: `${targetType === 'CASH_BILL' ? 'cb' : 'inv'}_${Date.now()}`,
+    documentType: targetType,
     documentNumber,
     date: new Date().toISOString(),
     validUntil: undefined,
@@ -507,13 +531,17 @@ export function convertQuotationToInvoice(quotation: BillDocument): BillDocument
   // Mark quotation as converted
   const updatedQuotation: BillDocument = {
     ...quotation,
-    convertedToInvoiceId: newInvoice.id,
+    convertedToInvoiceId: newDoc.id,
     updatedAt: new Date().toISOString()
   };
 
   saveDocument(updatedQuotation);
-  saveDocument(newInvoice);
-  return newInvoice;
+  saveDocument(newDoc);
+  return newDoc;
+}
+
+export function convertQuotationToInvoice(quotation: BillDocument): BillDocument {
+  return convertQuotationToDocument(quotation, 'INVOICE');
 }
 
 // --- Backup File Helpers ---

@@ -14,9 +14,10 @@ import {
   ArrowRight,
   Eye,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Banknote
 } from 'lucide-react';
-import { Customer, BillDocument, BusinessSettings } from '../types';
+import { Customer, BillDocument, BusinessSettings, DocumentType } from '../types';
 import { formatCurrency, formatDate } from '../utils/calculations';
 
 interface CustomerManagementProps {
@@ -25,7 +26,7 @@ interface CustomerManagementProps {
   settings: BusinessSettings;
   onSaveCustomer: (customer: Customer) => void;
   onSelectDocument: (doc: BillDocument) => void;
-  onNewBillingForCustomer: (customer: Customer, type: 'QUOTATION' | 'INVOICE') => void;
+  onNewBillingForCustomer: (customer: Customer, type: DocumentType) => void;
 }
 
 export function CustomerManagement({
@@ -66,7 +67,7 @@ export function CustomerManagement({
   );
 
   const customerQuotations = customerDocuments.filter(d => d.documentType === 'QUOTATION');
-  const customerInvoices = customerDocuments.filter(d => d.documentType === 'INVOICE');
+  const customerInvoices = customerDocuments.filter(d => d.documentType === 'INVOICE' || d.documentType === 'CASH_BILL');
 
   const totalBilled = customerInvoices.reduce((sum, d) => sum + (d.grandTotal || 0), 0);
   const totalPaid = customerInvoices.reduce((sum, d) => sum + (d.advancePaid || 0), 0);
@@ -161,7 +162,7 @@ export function CustomerManagement({
               filteredCustomers.map(cust => {
                 // Calculate quick balance for each customer
                 const custInvoices = documents.filter(d => 
-                  d.documentType === 'INVOICE' && (d.customerId === cust.id || d.customerMobile === cust.mobile)
+                  (d.documentType === 'INVOICE' || d.documentType === 'CASH_BILL') && (d.customerId === cust.id || d.customerMobile === cust.mobile)
                 );
                 const due = custInvoices.reduce((s, d) => s + (d.balanceDue || 0), 0);
                 const isSelected = selectedCustomerId === cust.id;
@@ -270,30 +271,37 @@ export function CustomerManagement({
               </div>
 
               {/* Fast Action: New Bill for this customer */}
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex items-center gap-2 pt-1 flex-wrap">
                 <button
                   onClick={() => onNewBillingForCustomer(activeCustomer, 'QUOTATION')}
-                  className="flex-1 py-1.5 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1"
+                  className="flex-1 py-1.5 px-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <FileText size={13} />
-                  <span>+ New Quotation</span>
+                  <span>+ Quotation</span>
+                </button>
+                <button
+                  onClick={() => onNewBillingForCustomer(activeCustomer, 'CASH_BILL')}
+                  className="flex-1 py-1.5 px-2.5 bg-rose-50 hover:bg-rose-100 text-[#e21e44] text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Banknote size={13} />
+                  <span>+ Cash Bill</span>
                 </button>
                 <button
                   onClick={() => onNewBillingForCustomer(activeCustomer, 'INVOICE')}
-                  className="flex-1 py-1.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1"
+                  className="flex-1 py-1.5 px-2.5 bg-blue-50 hover:bg-blue-100 text-[#2a68b1] text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Receipt size={13} />
-                  <span>+ New Invoice</span>
+                  <span>+ Invoice</span>
                 </button>
               </div>
 
-              {/* History Tabs: Quotations & Invoices */}
+              {/* History Tabs: Bills & Quotations */}
               <div className="space-y-3 pt-2">
-                {/* Previous Invoices */}
+                {/* Previous Invoices & Cash Bills */}
                 <div>
                   <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
                     <Receipt size={14} className="text-blue-600" />
-                    <span>Invoices ({customerInvoices.length})</span>
+                    <span>Cash Bills & Invoices ({customerInvoices.length})</span>
                   </h4>
 
                   {customerInvoices.length === 0 ? (
@@ -309,7 +317,14 @@ export function CustomerManagement({
                           className="p-2.5 bg-slate-50 hover:bg-indigo-50/50 rounded-xl border border-slate-200/70 transition flex items-center justify-between text-xs cursor-pointer"
                         >
                           <div>
-                            <div className="font-bold text-slate-800">{doc.documentNumber}</div>
+                            <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                              <span>{doc.documentNumber}</span>
+                              <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase ${
+                                doc.documentType === 'CASH_BILL' ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800'
+                              }`}>
+                                {doc.documentType === 'CASH_BILL' ? 'CASH BILL' : 'INVOICE'}
+                              </span>
+                            </div>
                             <div className="text-[11px] text-slate-400">{formatDate(doc.date)} • {doc.items.length} items</div>
                           </div>
                           <div className="text-right">

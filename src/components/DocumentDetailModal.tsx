@@ -1,30 +1,30 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   X, 
   Download, 
   Printer, 
-  Share2, 
   FileCheck, 
   CreditCard, 
   Edit3, 
-  ArrowRight,
   Receipt,
-  CheckCircle2,
-  Clock,
-  Building2,
-  Phone,
-  Mail,
   FileText,
   Link2,
   ExternalLink,
-  Copy,
   Check,
   Loader2,
-  MessageCircle
+  MessageCircle,
+  Image as ImageIcon,
+  Banknote
 } from 'lucide-react';
-import { BillDocument, BusinessSettings, PaymentMethod, PaymentRecord } from '../types';
+import { BillDocument, BusinessSettings, DocumentType, PaymentMethod, PaymentRecord } from '../types';
 import { formatCurrency, formatDate } from '../utils/calculations';
-import { downloadBillPdf, printBillPdf, shareViaWhatsApp, getPdfBlobUrl, openPdfInNewTab } from '../utils/pdfGenerator';
+import { 
+  downloadBillPdf, 
+  downloadBillAsImage,
+  printBillPdf, 
+  getPdfBlobUrlAsync, 
+  openPdfInNewTab 
+} from '../utils/pdfGenerator';
 import { getShareableBillUrl } from '../utils/shareableLink';
 import { LetterpadBillView } from './LetterpadBillView';
 import { WhatsAppShareModal } from './WhatsAppShareModal';
@@ -35,6 +35,7 @@ interface DocumentDetailModalProps {
   onClose: () => void;
   onEdit: (doc: BillDocument) => void;
   onConvertToInvoice: (quotation: BillDocument) => void;
+  onConvertQuotation?: (quotation: BillDocument, targetType: 'INVOICE' | 'CASH_BILL') => void;
   onUpdatePayment: (docId: string, payment: PaymentRecord) => void;
 }
 
@@ -44,22 +45,56 @@ export function DocumentDetailModal({
   onClose,
   onEdit,
   onConvertToInvoice,
+  onConvertQuotation,
   onUpdatePayment
 }: DocumentDetailModalProps) {
+  const [previewDocType, setPreviewDocType] = useState<DocumentType>(doc.documentType);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState<number>(doc.balanceDue);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
   const [paymentRef, setPaymentRef] = useState('');
   const [showPdfIframe, setShowPdfIframe] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string>('');
+  const [isLoadingPdfPreview, setIsLoadingPdfPreview] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isSavingPdf, setIsSavingPdf] = useState(false);
+  const [isSavingImg, setIsSavingImg] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
+  const [imgStatus, setImgStatus] = useState<string | null>(null);
   const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
 
-  const isInvoice = doc.documentType === 'INVOICE';
-  const isPaid = doc.balanceDue <= 0 && doc.grandTotal > 0;
+  // Sync preview format when switching to a different saved document
+  useEffect(() => {
+    setPreviewDocType(doc.documentType);
+    setPaymentAmount(doc.balanceDue);
+  }, [doc.id, doc.documentType, doc.balanceDue]);
+
+  // Regenerate inline PDF preview when toggling format while iframe is open
+  useEffect(() => {
+    if (!showPdfIframe) return;
+    let cancelled = false;
+    setIsLoadingPdfPreview(true);
+    getPdfBlobUrlAsync(doc, settings, previewDocType)
+      .then(url => {
+        if (!cancelled) setPdfUrl(url);
+      })
+      .catch(err => console.error(err))
+      .finally(() => {
+        if (!cancelled) setIsLoadingPdfPreview(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showPdfIframe, previewDocType, doc, settings]);
+
+  const isQuotation = doc.documentType === 'QUOTATION';
+  const activeTypeLabel =
+    previewDocType === 'CASH_BILL'
+      ? 'CASH BILL'
+      : previewDocType === 'INVOICE'
+      ? 'INVOICE'
+      : 'QUOTATION';
 
   const handleRecordPayment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,20 +114,14 @@ export function DocumentDetailModal({
   };
 
   const handlePreviewPdfToggle = () => {
-    if (!showPdfIframe) {
-      const url = getPdfBlobUrl(doc, settings);
-      setPdfUrl(url);
-      setShowPdfIframe(true);
-    } else {
-      setShowPdfIframe(false);
-    }
+    setShowPdfIframe(prev => !prev);
   };
 
   const handleSavePdf = async () => {
     if (isSavingPdf) return;
     setIsSavingPdf(true);
     try {
-      const res = await downloadBillPdf(doc, settings);
+      const res = await downloadBillPdf(doc, settings, previewDocType);
       setSaveStatus(res.message || 'Saved!');
       setTimeout(() => setSaveStatus(null), 3000);
     } catch (err) {
@@ -104,11 +133,32 @@ export function DocumentDetailModal({
     }
   };
 
+  const handleSaveImage = async () => {
+    if (isSavingImg) return;
+    setIsSavingImg(true);
+    try {
+      // Ensure letterpad DOM is visible during capture
+      if (showPdfIframe) {
+        setShowPdfIframe(false);
+        await new Promise(r => setTimeout(r, 80));
+      }
+      const res = await downloadBillAsImage(doc, 'letterpad-bill-container', previewDocType);
+      setImgStatus(res.message || 'Saved!');
+      setTimeout(() => setImgStatus(null), 3000);
+    } catch (err) {
+      console.error(err);
+      setImgStatus('Error');
+      setTimeout(() => setImgStatus(null), 3000);
+    } finally {
+      setIsSavingImg(false);
+    }
+  };
+
   const handlePrint = async () => {
     if (isPrinting) return;
     setIsPrinting(true);
     try {
-      await printBillPdf(doc, settings);
+      await printBillPdf(doc, settings, previewDocType);
     } catch (err) {
       console.error(err);
     } finally {
@@ -136,23 +186,39 @@ export function DocumentDetailModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:p-0 print:bg-white print:static">
-      <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[96vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200 print:border-none print:shadow-none print:max-w-none print:max-h-none print:rounded-none">
+      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[96vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200 print:border-none print:shadow-none print:max-w-none print:max-h-none print:rounded-none">
         {/* Modal Top Control Bar */}
         <div className="no-print p-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <span className={`p-1.5 rounded-lg ${isInvoice ? 'bg-blue-600' : 'bg-indigo-600'} text-white`}>
-              {isInvoice ? <Receipt size={17} /> : <FileText size={17} />}
+            <span className={`p-1.5 rounded-lg text-white ${
+              previewDocType === 'CASH_BILL'
+                ? 'bg-[#e21e44]'
+                : previewDocType === 'INVOICE'
+                ? 'bg-[#2a68b1]'
+                : 'bg-indigo-600'
+            }`}>
+              {previewDocType === 'CASH_BILL' ? (
+                <Banknote size={17} />
+              ) : previewDocType === 'INVOICE' ? (
+                <Receipt size={17} />
+              ) : (
+                <FileText size={17} />
+              )}
             </span>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-extrabold text-sm">{doc.documentNumber}</h3>
-                <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full uppercase ${
-                  isInvoice ? 'bg-blue-500/30 text-blue-200' : 'bg-indigo-500/30 text-indigo-200'
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                  previewDocType === 'CASH_BILL'
+                    ? 'bg-rose-500/30 text-rose-200'
+                    : previewDocType === 'INVOICE'
+                    ? 'bg-blue-500/30 text-blue-200'
+                    : 'bg-indigo-500/30 text-indigo-200'
                 }`}>
-                  {doc.documentType}
+                  {activeTypeLabel}
                 </span>
                 {doc.convertedToInvoiceId && (
-                  <span className="text-[10px] font-semibold bg-emerald-500/30 text-emerald-200 px-2 py-0.2 rounded-full">
+                  <span className="text-[10px] font-semibold bg-emerald-500/30 text-emerald-200 px-2 py-0.5 rounded-full">
                     Converted
                   </span>
                 )}
@@ -169,6 +235,51 @@ export function DocumentDetailModal({
           >
             <X size={20} />
           </button>
+        </div>
+
+        {/* 3-Way Printout Format Switcher (Same data, choose Quotation / Cash Bill / Invoice) */}
+        <div className="no-print bg-white px-3 py-2 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+            <span>Print As:</span>
+          </div>
+          <div className="flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+            <button
+              type="button"
+              onClick={() => setPreviewDocType('QUOTATION')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                previewDocType === 'QUOTATION'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <FileText size={13} />
+              <span>Quotation</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewDocType('CASH_BILL')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                previewDocType === 'CASH_BILL'
+                  ? 'bg-[#e21e44] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Banknote size={13} />
+              <span>Cash Bill</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewDocType('INVOICE')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                previewDocType === 'INVOICE'
+                  ? 'bg-[#2a68b1] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Receipt size={13} />
+              <span>Invoice</span>
+            </button>
+          </div>
         </div>
 
         {/* Action Button Bar */}
@@ -203,6 +314,24 @@ export function DocumentDetailModal({
               <Download size={14} />
             )}
             <span>{isSavingPdf ? 'Saving PDF...' : saveStatus ? saveStatus : 'Save PDF'}</span>
+          </button>
+
+          {/* Save Image (PNG) */}
+          <button
+            type="button"
+            disabled={isSavingImg}
+            onClick={handleSaveImage}
+            className="px-3 py-2 sm:py-1.5 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold border border-slate-300 transition flex items-center gap-1.5 shrink-0 cursor-pointer select-none active:scale-95 touch-manipulation disabled:opacity-60"
+            title="Download as PNG image"
+          >
+            {isSavingImg ? (
+              <Loader2 size={14} className="animate-spin text-indigo-600" />
+            ) : imgStatus ? (
+              <Check size={14} className="text-emerald-600" />
+            ) : (
+              <ImageIcon size={14} />
+            )}
+            <span>{isSavingImg ? 'Saving...' : imgStatus ? imgStatus : 'Save Image'}</span>
           </button>
 
           {/* Print Letterpad / Bill */}
@@ -243,16 +372,30 @@ export function DocumentDetailModal({
             <span>{copiedLink ? 'Link Copied!' : 'Copy Link'}</span>
           </button>
 
-          {/* Convert Quotation -> Invoice Button */}
-          {!isInvoice && !doc.convertedToInvoiceId && (
-            <button
-              type="button"
-              onClick={() => onConvertToInvoice(doc)}
-              className="px-3 py-2 sm:py-1.5 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-xs font-bold shadow-xs transition flex items-center gap-1.5 shrink-0 ml-auto cursor-pointer select-none active:scale-95 touch-manipulation"
-            >
-              <FileCheck size={14} />
-              <span>Convert to Invoice</span>
-            </button>
+          {/* Convert Quotation -> Cash Bill or Invoice Buttons */}
+          {isQuotation && !doc.convertedToInvoiceId && (
+            <>
+              {onConvertQuotation && (
+                <button
+                  type="button"
+                  onClick={() => onConvertQuotation(doc, 'CASH_BILL')}
+                  className="px-3 py-2 sm:py-1.5 bg-[#e21e44] hover:bg-rose-700 text-white rounded-lg text-xs font-bold shadow-xs transition flex items-center gap-1.5 shrink-0 ml-auto cursor-pointer select-none active:scale-95 touch-manipulation"
+                >
+                  <Banknote size={14} />
+                  <span>To Cash Bill</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => (onConvertQuotation ? onConvertQuotation(doc, 'INVOICE') : onConvertToInvoice(doc))}
+                className={`px-3 py-2 sm:py-1.5 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-xs font-bold shadow-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer select-none active:scale-95 touch-manipulation ${
+                  onConvertQuotation ? '' : 'ml-auto'
+                }`}
+              >
+                <FileCheck size={14} />
+                <span>To Invoice</span>
+              </button>
+            </>
           )}
 
           {/* Edit Button */}
@@ -269,17 +412,17 @@ export function DocumentDetailModal({
         {/* Body Content */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50">
           {/* If PDF Iframe is toggled */}
-          {showPdfIframe && pdfUrl && (
+          {showPdfIframe && (
             <div className="border border-slate-300 rounded-xl overflow-hidden bg-white shadow-md">
               <div className="p-2.5 bg-slate-800 text-white text-xs font-bold flex justify-between items-center flex-wrap gap-2">
                 <span className="flex items-center gap-1.5">
                   <FileText size={14} className="text-indigo-400" />
-                  <span>A4 PDF Document</span>
+                  <span>A4 PDF Document ({activeTypeLabel})</span>
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => openPdfInNewTab(doc, settings)}
+                    onClick={() => openPdfInNewTab(doc, settings, previewDocType)}
                     className="text-[11px] bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-2 py-0.5 rounded transition flex items-center gap-1"
                   >
                     <ExternalLink size={12} />
@@ -304,17 +447,24 @@ export function DocumentDetailModal({
                 </div>
               </div>
               <div className="relative bg-slate-100 min-h-[380px]">
-                <iframe
-                  src={pdfUrl}
-                  className="w-full h-96 border-none"
-                  title="PDF Document"
-                />
+                {isLoadingPdfPreview ? (
+                  <div className="flex items-center justify-center h-96 text-slate-500 text-xs gap-2">
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>Rendering {activeTypeLabel} PDF...</span>
+                  </div>
+                ) : pdfUrl ? (
+                  <iframe
+                    src={pdfUrl}
+                    className="w-full h-96 border-none"
+                    title="PDF Document"
+                  />
+                ) : null}
                 {/* Fallback footer for mobile browsers that do not render inline PDFs */}
                 <div className="p-2 bg-slate-100 text-[11px] text-slate-500 text-center border-t border-slate-200 flex items-center justify-center gap-2 flex-wrap">
                   <span>If your browser or phone does not display inline PDFs:</span>
                   <button
                     type="button"
-                    onClick={() => openPdfInNewTab(doc, settings)}
+                    onClick={() => openPdfInNewTab(doc, settings, previewDocType)}
                     className="font-bold text-indigo-600 hover:underline inline-flex items-center gap-0.5"
                   >
                     <ExternalLink size={11} /> Open Full PDF
@@ -322,7 +472,7 @@ export function DocumentDetailModal({
                   <span>or</span>
                   <button
                     type="button"
-                    onClick={() => downloadBillPdf(doc, settings)}
+                    onClick={() => downloadBillPdf(doc, settings, previewDocType)}
                     className="font-bold text-indigo-600 hover:underline inline-flex items-center gap-0.5"
                   >
                     <Download size={11} /> Download File
@@ -332,9 +482,9 @@ export function DocumentDetailModal({
             </div>
           )}
 
-          {/* Letterpad Document View matching the exact physical letter pad */}
+          {/* Letterpad Document View matching the exact uploaded reference template */}
           <div className="w-full flex justify-center">
-            <LetterpadBillView document={doc} settings={settings} />
+            <LetterpadBillView document={doc} settings={settings} previewDocType={previewDocType} />
           </div>
 
           {/* Payment Records Section & Add Payment Trigger (Hidden during print) */}
@@ -444,6 +594,7 @@ export function DocumentDetailModal({
         <WhatsAppShareModal
           document={doc}
           settings={settings}
+          overrideDocType={previewDocType}
           onClose={() => setShowWhatsAppModal(false)}
         />
       )}

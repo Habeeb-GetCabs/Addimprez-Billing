@@ -60,7 +60,7 @@ export interface AdditionalCharge {
   amount: number;
 }
 
-export type DocumentType = 'QUOTATION' | 'INVOICE';
+export type DocumentType = 'QUOTATION' | 'CASH_BILL' | 'INVOICE';
 
 export type PaymentMethod = 'Cash' | 'UPI' | 'Bank transfer' | 'Card' | 'Other';
 
@@ -143,11 +143,15 @@ export interface BusinessSettings {
   address: string;
   phone: string;
   email: string;
+  contactPerson?: string;
+  instagram?: string;
   gstNumber: string;
   panNumber?: string;
   quotationPrefix: string;
+  cashBillPrefix?: string;
   invoicePrefix: string;
   nextQuotationNumber: number;
+  nextCashBillNumber?: number;
   nextInvoiceNumber: number;
   defaultTaxPercentage: number;
   taxEnabledByDefault: boolean;

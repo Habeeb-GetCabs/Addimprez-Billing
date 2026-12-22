@@ -5,7 +5,8 @@ import {
   Product, 
   Category, 
   BusinessSettings, 
-  PaymentRecord 
+  PaymentRecord,
+  DocumentType
 } from './types';
 import { 
   loadSettings, 
@@ -21,6 +22,7 @@ import {
   deleteDocument, 
   recordPayment, 
   convertQuotationToInvoice,
+  convertQuotationToDocument,
   resetToInitialPriceDatabase,
   generateNextNumber
 } from './utils/storage';
@@ -49,7 +51,7 @@ export default function App() {
 
   // Billing flow state
   const [editingDoc, setEditingDoc] = useState<BillDocument | null>(null);
-  const [defaultBillingType, setDefaultBillingType] = useState<'QUOTATION' | 'INVOICE'>('QUOTATION');
+  const [defaultBillingType, setDefaultBillingType] = useState<DocumentType>('QUOTATION');
 
   // Modals
   const [viewingDoc, setViewingDoc] = useState<BillDocument | null>(null);
@@ -95,14 +97,14 @@ export default function App() {
   };
 
   // Start new billing
-  const handleStartNewBilling = (type: 'QUOTATION' | 'INVOICE') => {
+  const handleStartNewBilling = (type: DocumentType) => {
     setEditingDoc(null);
     setDefaultBillingType(type);
     setActiveTab('billing');
   };
 
   // Start billing for specific customer
-  const handleNewBillingForCustomer = (customer: Customer, type: 'QUOTATION' | 'INVOICE') => {
+  const handleNewBillingForCustomer = (customer: Customer, type: DocumentType) => {
     const nextNumber = generateNextNumber(type).documentNumber;
     const blankDoc: BillDocument = {
       id: `doc_${Date.now()}`,
@@ -164,11 +166,17 @@ export default function App() {
     }
   };
 
-  // Convert Quotation to Invoice with one button
+  // Convert Quotation to Invoice or Cash Bill with one button
   const handleConvertToInvoice = (quotation: BillDocument) => {
     const newInvoice = convertQuotationToInvoice(quotation);
     setDocuments(loadDocuments());
     setViewingDoc(newInvoice);
+  };
+
+  const handleConvertQuotation = (quotation: BillDocument, targetType: 'INVOICE' | 'CASH_BILL') => {
+    const newDoc = convertQuotationToDocument(quotation, targetType);
+    setDocuments(loadDocuments());
+    setViewingDoc(newDoc);
   };
 
   // Record Payment
@@ -324,6 +332,7 @@ export default function App() {
           onClose={handleCloseViewingDoc}
           onEdit={handleEditDocument}
           onConvertToInvoice={handleConvertToInvoice}
+          onConvertQuotation={handleConvertQuotation}
           onUpdatePayment={handleRecordPayment}
         />
       )}

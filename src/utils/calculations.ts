@@ -154,3 +154,60 @@ export function calculateDaysDue(billDateStr?: string): number {
     return 0;
   }
 }
+
+/**
+ * Converts a numeric amount into Indian Rupee words (e.g. 13364 -> "Rupees Thirteen Thousand Three Hundred Sixty Four Only")
+ */
+export function numberToIndianWords(amount: number): string {
+  const num = Math.round(Math.max(0, Number(amount) || 0));
+  if (num === 0) return 'Rupees Zero Only';
+
+  const ones = [
+    '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+    'Seventeen', 'Eighteen', 'Nineteen'
+  ];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const twoDigits = (n: number): string => {
+    if (n < 20) return ones[n];
+    const t = Math.floor(n / 10);
+    const o = n % 10;
+    return `${tens[t]}${o > 0 ? ' ' + ones[o] : ''}`;
+  };
+
+  const threeDigits = (n: number): string => {
+    const h = Math.floor(n / 100);
+    const r = n % 100;
+    if (h === 0) return twoDigits(r);
+    return `${ones[h]} Hundred${r > 0 ? ' ' + twoDigits(r) : ''}`;
+  };
+
+  const parts: string[] = [];
+  let remaining = num;
+
+  const crore = Math.floor(remaining / 10000000);
+  if (crore > 0) {
+    parts.push(`${threeDigits(crore)} Crore`);
+    remaining %= 10000000;
+  }
+
+  const lakh = Math.floor(remaining / 100000);
+  if (lakh > 0) {
+    parts.push(`${twoDigits(lakh)} Lakh`);
+    remaining %= 100000;
+  }
+
+  const thousand = Math.floor(remaining / 1000);
+  if (thousand > 0) {
+    parts.push(`${twoDigits(thousand)} Thousand`);
+    remaining %= 1000;
+  }
+
+  if (remaining > 0) {
+    parts.push(threeDigits(remaining));
+  }
+
+  return `Rupees ${parts.join(' ')} Only`;
+}
+

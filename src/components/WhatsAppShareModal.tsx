@@ -10,7 +10,7 @@ import {
   AlertCircle,
   ExternalLink
 } from 'lucide-react';
-import { BillDocument, BusinessSettings } from '../types';
+import { BillDocument, BusinessSettings, DocumentType } from '../types';
 import { 
   buildWhatsAppMessage, 
   shareViaWhatsAppContactPicker, 
@@ -21,12 +21,14 @@ import {
 interface WhatsAppShareModalProps {
   document: BillDocument;
   settings: BusinessSettings;
+  overrideDocType?: DocumentType;
   onClose: () => void;
 }
 
 export function WhatsAppShareModal({
   document: doc,
   settings,
+  overrideDocType,
   onClose
 }: WhatsAppShareModalProps) {
   // Pre-fill with customer mobile if available
@@ -37,11 +39,11 @@ export function WhatsAppShareModal({
 
   const cleanPhone = mobileNumber.trim().replace(/[^0-9]/g, '');
   const hasValidNumber = cleanPhone.length >= 10;
-  const messageText = buildWhatsAppMessage(doc, settings);
+  const messageText = buildWhatsAppMessage(doc, settings, overrideDocType);
 
   // 1. Choose contact from WhatsApp
   const handleOpenWhatsAppPicker = () => {
-    shareViaWhatsAppContactPicker(doc, settings);
+    shareViaWhatsAppContactPicker(doc, settings, overrideDocType);
     onClose();
   };
 
@@ -51,7 +53,7 @@ export function WhatsAppShareModal({
       handleOpenWhatsAppPicker();
       return;
     }
-    shareViaWhatsAppDirect(doc, settings, cleanPhone);
+    shareViaWhatsAppDirect(doc, settings, cleanPhone, overrideDocType);
     onClose();
   };
 
@@ -59,7 +61,7 @@ export function WhatsAppShareModal({
   const handleSharePdf = async () => {
     setIsSharingPdf(true);
     try {
-      await shareBillPdfFile(doc, settings);
+      await shareBillPdfFile(doc, settings, overrideDocType);
       onClose();
     } catch (e) {
       console.error(e);
