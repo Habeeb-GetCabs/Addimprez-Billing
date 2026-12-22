@@ -390,7 +390,7 @@ export function getBusinessSettings(): BusinessSettings {
     // Official company branding is permanently fixed per user directive:
     businessName: 'addimprez',
     tagline: 'create the dreams...',
-    logoUrl: '/assets/company-logo.png'
+    logoUrl: './assets/company-logo.png'
   };
 }
 
@@ -399,7 +399,7 @@ export function saveBusinessSettings(settings: BusinessSettings): void {
     ...settings,
     businessName: 'addimprez',
     tagline: 'create the dreams...',
-    logoUrl: '/assets/company-logo.png'
+    logoUrl: './assets/company-logo.png'
   };
   setStored(STORAGE_KEYS.SETTINGS, lockedSettings);
 }

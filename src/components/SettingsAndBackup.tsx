@@ -37,7 +37,7 @@ export function SettingsAndBackup({
       ...formData,
       businessName: 'addimprez',
       tagline: 'create the dreams...',
-      logoUrl: '/assets/company-logo.png'
+      logoUrl: './assets/company-logo.png'
     });
     setSaveSuccessMessage(true);
     setTimeout(() => setSaveSuccessMessage(false), 3000);
@@ -151,7 +151,7 @@ export function SettingsAndBackup({
             <div className="bg-white rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-2 border-slate-200">
               <div className="flex items-center gap-3">
                 <img
-                  src="/assets/company-logo.png"
+                  src="./assets/company-logo.png"
                   alt="addimprez - create the dreams..."
                   className="h-14 sm:h-16 w-auto max-w-[260px] object-contain"
                 />

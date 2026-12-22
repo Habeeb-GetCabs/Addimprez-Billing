@@ -58,9 +58,9 @@ async function ensureUbuntuFontsLoaded(): Promise<boolean> {
   if (typeof window === 'undefined' || !window.fetch) return false;
   try {
     const [regular, medium, bold] = await Promise.all([
-      fetchFontBase64('/assets/fonts/Ubuntu-Regular.ttf'),
-      fetchFontBase64('/assets/fonts/Ubuntu-Medium.ttf'),
-      fetchFontBase64('/assets/fonts/Ubuntu-Bold.ttf'),
+      fetchFontBase64('./assets/fonts/Ubuntu-Regular.ttf'),
+      fetchFontBase64('./assets/fonts/Ubuntu-Medium.ttf'),
+      fetchFontBase64('./assets/fonts/Ubuntu-Bold.ttf'),
     ]);
     cachedUbuntuFonts = { regular, medium, bold };
     return true;

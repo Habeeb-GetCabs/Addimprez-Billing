@@ -22,7 +22,7 @@ export function AndroidHeader({
       <div className="flex items-center justify-between px-4 py-2.5">
         <div className="flex items-center gap-2.5 overflow-hidden">
           <img
-            src="/assets/company-logo.png"
+            src="./assets/company-logo.png"
             alt="addimprez"
             className="h-8 w-auto max-w-[116px] rounded-md object-contain bg-white px-1.5 py-0.5 border border-white/10 shadow-sm shrink-0"
             referrerPolicy="no-referrer"

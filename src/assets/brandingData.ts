@@ -5,9 +5,9 @@
  * Contact Icons: crisp 256x256 vector-rendered PNG icons for identical PDF & HTML output
  */
 
-export const ADDIMPREZ_LOGO_PATH = '/assets/company-logo.png';
-export const ADDIMPREZ_FOOTER_GRAPHIC_PATH = '/assets/footer-products.png';
-export const ADDIMPREZ_WATERMARK_PATH = '/assets/addimprez-watermark.png';
+export const ADDIMPREZ_LOGO_PATH = './assets/company-logo.png';
+export const ADDIMPREZ_FOOTER_GRAPHIC_PATH = './assets/footer-products.png';
+export const ADDIMPREZ_WATERMARK_PATH = './assets/addimprez-watermark.png';
 export const ADDIMPREZ_BRAND_NAME = 'addimprez';
 export const ADDIMPREZ_TAGLINE = 'create the dreams...';
 

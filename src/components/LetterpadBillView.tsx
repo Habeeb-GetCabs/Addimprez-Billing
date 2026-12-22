@@ -56,9 +56,9 @@ export const LetterpadBillView: React.FC<LetterpadBillViewProps> = ({
 
   // Company Identity (Logo file is permanently referenced from /public/assets/company-logo.png
   // so replacing that file in GitHub updates the logo everywhere automatically.)
-  const logoSrc = '/assets/company-logo.png';
-  const footerGraphicSrc = '/assets/footer-products.png';
-  const watermarkSrc = '/assets/addimprez-watermark.png';
+  const logoSrc = './assets/company-logo.png';
+  const footerGraphicSrc = './assets/footer-products.png';
+  const watermarkSrc = './assets/addimprez-watermark.png';
 
   // Contact details from settings with exact template defaults
   const contactPerson = settings.contactPerson || 'Abdulla Nowfal.M';
@@ -182,7 +182,7 @@ export const LetterpadBillView: React.FC<LetterpadBillViewProps> = ({
               <div className="flex items-center justify-end gap-1.5">
                 <span className="font-bold tracking-wide text-[11.5px]">{phoneNumber}</span>
                 <img
-                  src="/assets/icons/icon-phone.png"
+                  src="./assets/icons/icon-phone.png"
                   alt="Phone"
                   className="w-[16px] h-[16px] rounded-[2px] shrink-0 object-contain"
                 />
@@ -191,7 +191,7 @@ export const LetterpadBillView: React.FC<LetterpadBillViewProps> = ({
               <div className="flex items-center justify-end gap-1.5">
                 <span className="font-normal">{emailAddress}</span>
                 <img
-                  src="/assets/icons/icon-mail.png"
+                  src="./assets/icons/icon-mail.png"
                   alt="Email"
                   className="w-[16px] h-[16px] rounded-[2px] shrink-0 object-contain"
                 />
@@ -200,7 +200,7 @@ export const LetterpadBillView: React.FC<LetterpadBillViewProps> = ({
               <div className="flex items-center justify-end gap-1.5">
                 <span className="font-normal">{instagramHandle}</span>
                 <img
-                  src="/assets/icons/icon-instagram.png"
+                  src="./assets/icons/icon-instagram.png"
                   alt="Instagram"
                   className="w-[16px] h-[16px] rounded-[2px] shrink-0 object-contain"
                 />
@@ -212,7 +212,7 @@ export const LetterpadBillView: React.FC<LetterpadBillViewProps> = ({
                   {addressLine2 && <div>{addressLine2}</div>}
                 </div>
                 <img
-                  src="/assets/icons/icon-location.png"
+                  src="./assets/icons/icon-location.png"
                   alt="Location"
                   className="w-[16px] h-[16px] rounded-[2px] shrink-0 object-contain mt-0.5"
                 />

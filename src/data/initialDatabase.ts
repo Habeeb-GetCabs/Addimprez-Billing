@@ -936,7 +936,7 @@ export const INITIAL_PRODUCTS: Product[] = [
 export const INITIAL_BUSINESS_SETTINGS: BusinessSettings = {
   businessName: 'addimprez',
   tagline: 'create the dreams...',
-  logoUrl: '/assets/company-logo.png',
+  logoUrl: './assets/company-logo.png',
   contactPerson: 'Abdulla Nowfal.M',
   address: '58/1, K.G Layout, Ukkadam, Coimbatore - 23.',
   phone: '9566 664 663',
