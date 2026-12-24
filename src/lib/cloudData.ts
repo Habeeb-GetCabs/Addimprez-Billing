@@ -100,7 +100,7 @@ export async function saveCloudRecord<T extends { id: string }>(
     record_type: recordType,
     payload: record,
     updated_by: userResult.user.id,
-  }, { onConflict: 'business_id,id' });
+  }, { onConflict: 'business_id,record_type,id' });
   throwIfError(error);
 }
 
