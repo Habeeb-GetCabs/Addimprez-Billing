@@ -26,7 +26,7 @@ export async function loadCloudWorkspace(): Promise<CloudWorkspace> {
       .eq('business_id', ADDIMPREZ_BUSINESS_ID)
       .maybeSingle(),
     supabase.from('billing_documents')
-      .select('id, payload')
+      .select('id, payload, created_by_name')
       .eq('business_id', ADDIMPREZ_BUSINESS_ID)
       .order('created_at', { ascending: false }),
   ]);
@@ -45,7 +45,7 @@ export async function loadCloudWorkspace(): Promise<CloudWorkspace> {
     categories: byType('category') as Category[],
     products: byType('product') as Product[],
     customers: byType('customer') as Customer[],
-    documents: (documentsResult.data ?? []).map(row => row.payload as BillDocument),
+    documents: (documentsResult.data ?? []).map(row => ({ ...(row.payload as BillDocument), createdByName: row.created_by_name ?? (row.payload as BillDocument).createdByName })),
   };
 }
 
@@ -55,10 +55,18 @@ export async function saveCloudDocument(document: BillDocument, isNew: boolean):
   if (!userResult.user) throw new Error('Your session has expired. Please sign in again.');
 
   if (isNew) {
+    const { data: membership, error: membershipError } = await supabase.from('business_memberships')
+      .select('display_name')
+      .eq('business_id', ADDIMPREZ_BUSINESS_ID)
+      .eq('user_id', userResult.user.id)
+      .maybeSingle();
+    throwIfError(membershipError);
+
     const { error } = await supabase.from('billing_documents').insert({
       id: document.id,
       business_id: ADDIMPREZ_BUSINESS_ID,
       created_by: userResult.user.id,
+      created_by_name: membership?.display_name ?? 'Team member',
       document_type: document.documentType,
       document_number: document.documentNumber,
       payload: document,
