@@ -5,6 +5,9 @@
 drop policy if exists "Admins delete shared records" on public.business_records;
 drop policy if exists "Admins insert shared records" on public.business_records;
 drop policy if exists "Admins update shared records" on public.business_records;
+drop policy if exists "Members insert shared records" on public.business_records;
+drop policy if exists "Members update shared records" on public.business_records;
+drop policy if exists "Members delete shared records" on public.business_records;
 
 create policy "Members insert shared records"
   on public.business_records for insert to authenticated
