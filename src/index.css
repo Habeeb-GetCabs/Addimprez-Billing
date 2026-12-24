@@ -78,3 +78,163 @@ body {
   }
 }
 
+/* =====================================================================
+   Full-screen Addimprez Launch Splash Intro (compositor-only, lightweight)
+   ===================================================================== */
+@keyframes addimprez-ambient-blue {
+  0% {
+    opacity: 0;
+    transform: translate3d(-6%, -4%, 0) scale(0.92);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  100% {
+    opacity: 0.92;
+    transform: translate3d(4%, 3%, 0) scale(1.06);
+  }
+}
+
+@keyframes addimprez-ambient-red {
+  0% {
+    opacity: 0;
+    transform: translate3d(-5%, 5%, 0) scale(0.9);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  100% {
+    opacity: 0.88;
+    transform: translate3d(3%, -4%, 0) scale(1.07);
+  }
+}
+
+@keyframes addimprez-ambient-gold {
+  0% {
+    opacity: 0;
+    transform: translate3d(6%, 4%, 0) scale(0.92);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  100% {
+    opacity: 0.92;
+    transform: translate3d(-3%, -3%, 0) scale(1.05);
+  }
+}
+
+@keyframes addimprez-studio-sheen {
+  0% {
+    opacity: 0;
+    transform: translate3d(-120%, 0, 0) skewX(-22deg);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  75% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(220%, 0, 0) skewX(-22deg);
+  }
+}
+
+@keyframes addimprez-logo-settle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.935);
+  }
+  28% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes addimprez-logo-curtain {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+@keyframes addimprez-brand-bar {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.splash-ambient-blue {
+  animation: addimprez-ambient-blue 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.splash-ambient-red {
+  animation: addimprez-ambient-red 2.6s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards;
+  will-change: transform, opacity;
+}
+
+.splash-ambient-gold {
+  animation: addimprez-ambient-gold 2.6s cubic-bezier(0.22, 1, 0.36, 1) 0.14s forwards;
+  will-change: transform, opacity;
+}
+
+.splash-studio-sheen {
+  animation: addimprez-studio-sheen 1.45s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+  will-change: transform, opacity;
+}
+
+.splash-logo-settle {
+  animation: addimprez-logo-settle 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+  will-change: transform, opacity;
+}
+
+.splash-logo-curtain {
+  animation: addimprez-logo-curtain 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+  will-change: clip-path;
+}
+
+.splash-brand-bar {
+  transform-origin: center;
+  animation: addimprez-brand-bar 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.65s both;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-ambient-blue,
+  .splash-ambient-red,
+  .splash-ambient-gold {
+    animation: none !important;
+    opacity: 0.9 !important;
+    transform: none !important;
+  }
+
+  .splash-studio-sheen {
+    display: none !important;
+  }
+
+  .splash-logo-settle,
+  .splash-logo-curtain,
+  .splash-brand-bar {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+}

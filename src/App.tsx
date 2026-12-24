@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { LogOut, LoaderCircle } from 'lucide-react';
 import { supabase } from './lib/supabase';
-import { LoginScreen, ChangePasswordScreen, loadStaffMembership, StaffMembership } from './components/LoginScreen';
+import { LoginScreen, loadStaffMembership, StaffMembership } from './components/LoginScreen';
+import { SplashIntro, shouldShowSplashIntro } from './components/SplashIntro';
 import {
   BillDocument, Customer, Product, Category, BusinessSettings, PaymentRecord, DocumentType
 } from './types';
@@ -25,6 +26,7 @@ import { parseBillFromUrl } from './utils/shareableLink';
 export default function App() {
   const [membership, setMembership] = useState<StaffMembership | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [showSplash, setShowSplash] = useState<boolean>(() => shouldShowSplashIntro());
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [workspaceError, setWorkspaceError] = useState('');
   const [activeTab, setActiveTab] = useState<NavigationTab>('dashboard');
@@ -44,10 +46,7 @@ export default function App() {
     supabase.auth.getSession().then(async ({ data }) => {
       if (!active) return;
       if (data.session?.user) {
-        try {
-          const staffMembership = await loadStaffMembership(data.session.user.id);
-          setMembership({ ...staffMembership, must_change_password: data.session.user.user_metadata?.must_change_password !== false });
-        }
+        try { setMembership(await loadStaffMembership(data.session.user.id)); }
         catch { setMembership(null); }
       }
       if (active) setAuthReady(true);
@@ -284,15 +283,15 @@ export default function App() {
 
   const reloadAllData = () => { void refreshWorkspace().catch(error => setWorkspaceError(error.message)); };
 
-  if (!authReady) return <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white">Loading secure workspace…</div>;
-  if (!membership) return <LoginScreen onAuthenticated={setMembership} />;
-  if (membership.must_change_password) return <ChangePasswordScreen onComplete={() => setMembership(current => current ? { ...current, must_change_password: false } : current)} />;
-  if (!workspaceReady) return <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white"><LoaderCircle className="mr-2 animate-spin" />Loading Addimprez workspace…</div>;
-  if (workspaceError && categories.length === 0 && products.length === 0 && documents.length === 0 && customers.length === 0) {
-    return <div className="min-h-screen bg-slate-950 p-6 text-white"><h1 className="text-xl font-bold">Unable to open Addimprez</h1><p className="mt-3 text-sm text-red-300">{workspaceError}</p><button className="mt-5 rounded-xl bg-white px-4 py-2 font-semibold text-slate-900" onClick={() => { setWorkspaceReady(false); setWorkspaceError(''); void refreshWorkspace().then(() => setWorkspaceReady(true)).catch(error => { setWorkspaceError(error.message); setWorkspaceReady(true); }); }}>Retry</button></div>;
-  }
-
-  return (
+  const content = !authReady ? (
+    <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white">Loading secure workspace…</div>
+  ) : !membership ? (
+    <LoginScreen onAuthenticated={setMembership} />
+  ) : !workspaceReady ? (
+    <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white"><LoaderCircle className="mr-2 animate-spin" />Loading Addimprez workspace…</div>
+  ) : workspaceError && categories.length === 0 && products.length === 0 && documents.length === 0 && customers.length === 0 ? (
+    <div className="min-h-screen bg-slate-950 p-6 text-white"><h1 className="text-xl font-bold">Unable to open Addimprez</h1><p className="mt-3 text-sm text-red-300">{workspaceError}</p><button className="mt-5 rounded-xl bg-white px-4 py-2 font-semibold text-slate-900" onClick={() => { setWorkspaceReady(false); setWorkspaceError(''); void refreshWorkspace().then(() => setWorkspaceReady(true)).catch(error => { setWorkspaceError(error.message); setWorkspaceReady(true); }); }}>Retry</button></div>
+  ) : (
     <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col font-sans selection:bg-indigo-100 selection:text-indigo-900">
       <AndroidHeader settings={settings} activeTab={activeTab} onOpenSearch={() => setIsSearchOpen(true)} onNewBilling={handleStartNewBilling} onOpenSettings={() => { if (membership.role === 'admin') setActiveTab('settings'); else alert('Business settings are managed by Noufal.'); }} />
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-2 text-xs text-slate-500">
@@ -312,5 +311,12 @@ export default function App() {
       {isSearchOpen && <GlobalSearchModal documents={documents} customers={customers} products={products} onClose={() => setIsSearchOpen(false)} onSelectDocument={doc => setViewingDoc(doc)} onSelectCustomer={() => setActiveTab('customers')} onSelectProduct={() => setActiveTab('catalog')} />}
       <AndroidBottomNav activeTab={activeTab} onTabChange={(tab: NavigationTab) => { if (tab === 'billing') { setEditingDoc(null); setDefaultBillingType('QUOTATION'); } setActiveTab(tab); }} />
     </div>
+  );
+
+  return (
+    <>
+      {content}
+      {showSplash && <SplashIntro onComplete={() => setShowSplash(false)} />}
+    </>
   );
 }
