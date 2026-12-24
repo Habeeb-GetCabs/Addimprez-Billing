@@ -60,3 +60,7 @@ Use a different random 12-digit PIN for every partner. Deliver each PIN privatel
 ## Current implementation boundary
 
 The partner login screen and Supabase Auth session gate are committed on `feature/supabase-multiuser-auth`. The existing billing screens still use browser `localStorage`; they have not yet been migrated to Supabase-backed shared storage. Therefore, do not use this branch for live multi-device billing until cloud read/write integration, creator attribution, and end-to-end access tests are completed.
+
+## Shared document numbering
+
+The migration `supabase/migrations/20261224000100_allocate_document_number.sql` adds `public.allocate_document_number(business_id, document_type)`. It atomically allocates the next quotation, cash-bill, or invoice number across partners. The function runs as `SECURITY INVOKER`, so the existing `document_counters` RLS policies remain in force. It is already applied to the connected Addimprez Supabase project; keep the migration in source control for reproducible setup.
