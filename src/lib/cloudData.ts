@@ -1,4 +1,4 @@
-import { supabase, ADDIMPREZ_BUSINESS_SLUG } from './supabase';
+import { supabase } from './supabase';
 import { BillDocument, BusinessSettings, Category, Customer, Product, DocumentType } from '../types';
 import { INITIAL_BUSINESS_SETTINGS } from '../data/initialDatabase';
 
@@ -132,4 +132,13 @@ export async function allocateCloudDocumentNumber(type: DocumentType): Promise<s
   if (type === 'QUOTATION') return `${config.quotationPrefix || 'ADD-QT-'}${number}`;
   if (type === 'CASH_BILL') return `${config.cashBillPrefix || ''}${String(number).padStart(3, '0')}`;
   return `${config.invoicePrefix || 'ADD-INV-'}${number}`;
+}
+
+export async function deleteCloudRecord(recordType: 'category' | 'product' | 'customer', recordId: string): Promise<void> {
+  const { error } = await supabase.from('business_records')
+    .delete()
+    .eq('business_id', ADDIMPREZ_BUSINESS_ID)
+    .eq('record_type', recordType)
+    .eq('id', recordId);
+  throwIfError(error);
 }
