@@ -44,7 +44,10 @@ export default function App() {
     supabase.auth.getSession().then(async ({ data }) => {
       if (!active) return;
       if (data.session?.user) {
-        try {\n          const staffMembership = await loadStaffMembership(data.session.user.id);\n          setMembership({ ...staffMembership, must_change_password: data.session.user.user_metadata?.must_change_password !== false });\n        }
+        try {
+          const staffMembership = await loadStaffMembership(data.session.user.id);
+          setMembership({ ...staffMembership, must_change_password: data.session.user.user_metadata?.must_change_password !== false });
+        }
         catch { setMembership(null); }
       }
       if (active) setAuthReady(true);
@@ -282,7 +285,8 @@ export default function App() {
   const reloadAllData = () => { void refreshWorkspace().catch(error => setWorkspaceError(error.message)); };
 
   if (!authReady) return <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white">Loading secure workspace…</div>;
-  if (!membership) return <LoginScreen onAuthenticated={setMembership} />;\n  if (membership.must_change_password) return <ChangePasswordScreen onComplete={() => setMembership(current => current ? { ...current, must_change_password: false } : current)} />;
+  if (!membership) return <LoginScreen onAuthenticated={setMembership} />;
+  if (membership.must_change_password) return <ChangePasswordScreen onComplete={() => setMembership(current => current ? { ...current, must_change_password: false } : current)} />;
   if (!workspaceReady) return <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white"><LoaderCircle className="mr-2 animate-spin" />Loading Addimprez workspace…</div>;
   if (workspaceError && categories.length === 0 && products.length === 0 && documents.length === 0 && customers.length === 0) {
     return <div className="min-h-screen bg-slate-950 p-6 text-white"><h1 className="text-xl font-bold">Unable to open Addimprez</h1><p className="mt-3 text-sm text-red-300">{workspaceError}</p><button className="mt-5 rounded-xl bg-white px-4 py-2 font-semibold text-slate-900" onClick={() => { setWorkspaceReady(false); setWorkspaceError(''); void refreshWorkspace().then(() => setWorkspaceReady(true)).catch(error => { setWorkspaceError(error.message); setWorkspaceReady(true); }); }}>Retry</button></div>;
