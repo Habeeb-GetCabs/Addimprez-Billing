@@ -1,4 +1,7 @@
 import { useState, useEffect } from 'react';
+import { LogOut } from 'lucide-react';
+import { supabase } from './lib/supabase';
+import { LoginScreen, loadStaffMembership, StaffMembership } from './components/LoginScreen';
 import { 
   BillDocument, 
   Customer, 
@@ -39,6 +42,25 @@ import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { parseBillFromUrl } from './utils/shareableLink';
 
 export default function App() {
+  const [membership, setMembership] = useState<StaffMembership | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!active) return;
+      if (data.session?.user) {
+        try { setMembership(await loadStaffMembership(data.session.user.id)); }
+        catch { setMembership(null); }
+      }
+      if (active) setAuthReady(true);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) setMembership(null);
+    });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, []);
+
   // Navigation State
   const [activeTab, setActiveTab] = useState<NavigationTab>('dashboard');
   
@@ -237,6 +259,9 @@ export default function App() {
     setSettings(newSettings);
   };
 
+  if (!authReady) return <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white">Loading secure workspace…</div>;
+  if (!membership) return <LoginScreen onAuthenticated={setMembership} />;
+
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col font-sans selection:bg-indigo-100 selection:text-indigo-900">
       {/* Native-style Android Header */}
@@ -249,6 +274,10 @@ export default function App() {
       />
 
       {/* Main Screen Body View */}
+      <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-2 text-xs text-slate-500">
+        <span>Signed in as <strong className="text-slate-700">{membership.display_name}</strong> · {membership.role === 'admin' ? 'Admin access' : 'Personal workspace'}</span>
+        <button onClick={async () => { await supabase.auth.signOut(); setMembership(null); }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-slate-600 hover:bg-slate-200"><LogOut size={14} /> Sign out</button>
+      </div>
       <main className="flex-1 w-full max-w-5xl mx-auto">
         {activeTab === 'dashboard' && (
           <DashboardView
