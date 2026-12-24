@@ -52,15 +52,19 @@ Use a different random 12-digit PIN for every partner. Deliver each PIN privatel
 
 - Noufal has the `admin` membership role and can read all billing documents and audit history.
 - Abbas, Sanfar, and Gokul have the `billing_user` role and can read or modify only documents they created.
-- Customer/product/category records and business settings remain shared according to the database policies; only Noufal can manage shared catalog/settings.
+- Customer/product/category records are shared and all active partners can maintain them.
+- Business settings are shared; settings changes remain restricted to Noufal.
 - The database Row Level Security policies, not just the screen, enforce document ownership.
 - Each document records its creator and business; document numbering is allocated centrally to avoid collisions.
 - Billing document changes are recorded in `audit_logs`; only Noufal can read the audit log.
 
 ## Current implementation boundary
 
-The partner login screen and Supabase Auth session gate are committed on `feature/supabase-multiuser-auth`. The existing billing screens still use browser `localStorage`; they have not yet been migrated to Supabase-backed shared storage. Therefore, do not use this branch for live multi-device billing until cloud read/write integration, creator attribution, and end-to-end access tests are completed.
+The partner login screen, Supabase session gate, shared workspace reads/writes, document ownership, and cloud document numbering are implemented on `feature/supabase-multiuser-auth`. The Android build workflow now supplies the browser-safe Supabase URL and publishable key. This branch remains a draft pending a successful CI build, four Auth user accounts and membership rows, and end-to-end tests on separate partner devices. Do not merge or deploy to production until those checks pass.
 
 ## Shared document numbering
 
 The migration `supabase/migrations/20261224000100_allocate_document_number.sql` adds `public.allocate_document_number(business_id, document_type)`. It atomically allocates the next quotation, cash-bill, or invoice number across partners. The function runs as `SECURITY INVOKER`, so the existing `document_counters` RLS policies remain in force. It is already applied to the connected Addimprez Supabase project; keep the migration in source control for reproducible setup.
+
+
+The migration `supabase/migrations/20261224000200_shared_records_member_write.sql` allows all active business members to maintain shared customer, product, and category records. It does not change the document ownership policies.
