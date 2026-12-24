@@ -269,6 +269,10 @@ export default function App() {
   };
 
   const handleSaveSettings = async (newSettings: BusinessSettings) => {
+    if (membership.role !== 'admin') {
+      alert('Only Noufal can change business settings.');
+      return;
+    }
     await withSaving(async () => {
       await saveCloudSettings(newSettings);
       await refreshWorkspace();
@@ -286,7 +290,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col font-sans selection:bg-indigo-100 selection:text-indigo-900">
-      <AndroidHeader settings={settings} activeTab={activeTab} onOpenSearch={() => setIsSearchOpen(true)} onNewBilling={handleStartNewBilling} onOpenSettings={() => setActiveTab('settings')} />
+      <AndroidHeader settings={settings} activeTab={activeTab} onOpenSearch={() => setIsSearchOpen(true)} onNewBilling={handleStartNewBilling} onOpenSettings={() => { if (membership.role === 'admin') setActiveTab('settings'); else alert('Business settings are managed by Noufal.'); }} />
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-2 text-xs text-slate-500">
         <span>Signed in as <strong className="text-slate-700">{membership.display_name}</strong> · {membership.role === 'admin' ? 'Admin access' : 'Personal workspace'}</span>
         <div className="flex items-center gap-2">{saving && <span className="inline-flex items-center gap-1"><LoaderCircle size={13} className="animate-spin" />Saving</span>}<button onClick={async () => { await supabase.auth.signOut(); setMembership(null); }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-slate-600 hover:bg-slate-200"><LogOut size={14} /> Sign out</button></div>
