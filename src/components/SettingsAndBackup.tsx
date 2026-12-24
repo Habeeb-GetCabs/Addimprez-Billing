@@ -10,26 +10,35 @@ import {
   CheckCircle2, 
   AlertTriangle,
   RefreshCw,
-  Sliders
+  Sliders,
+  KeyRound
 } from 'lucide-react';
 import { BusinessSettings } from '../types';
+import { supabase } from '../lib/supabase';
 import { exportDatabaseJson, importDatabaseJson } from '../utils/storage';
 
 interface SettingsAndBackupProps {
   settings: BusinessSettings;
   onSaveSettings: (settings: BusinessSettings) => void;
   onDatabaseRestored: () => void;
+  isAdmin: boolean;
 }
 
 export function SettingsAndBackup({
   settings,
   onSaveSettings,
-  onDatabaseRestored
+  onDatabaseRestored,
+  isAdmin
 }: SettingsAndBackupProps) {
   const [formData, setFormData] = useState<BusinessSettings>({ ...settings });
-  const [activeTab, setActiveTab] = useState<'BIZ' | 'BANK' | 'TERMS' | 'DATA'>('BIZ');
+  const [activeTab, setActiveTab] = useState<'BIZ' | 'BANK' | 'TERMS' | 'DATA' | 'ACCOUNT'>(isAdmin ? 'BIZ' : 'ACCOUNT');
   const [saveSuccessMessage, setSaveSuccessMessage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState('');
+  const [passwordError, setPasswordError] = useState('');
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,6 +102,7 @@ export function SettingsAndBackup({
 
       {/* Navigation Sub-Tabs */}
       <div className="flex bg-slate-100 p-1 rounded-xl gap-1 text-xs overflow-x-auto">
+        {isAdmin && (<>
         <button
           onClick={() => setActiveTab('BIZ')}
           className={`flex-1 py-1.5 px-3 rounded-lg font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
@@ -132,11 +142,15 @@ export function SettingsAndBackup({
           <Database size={14} />
           <span>Backup & Restore</span>
         </button>
+        </>)}
+        <button onClick={() => setActiveTab('ACCOUNT')} className={`flex-1 py-1.5 px-3 rounded-lg font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${activeTab === 'ACCOUNT' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>
+          <KeyRound size={14} /><span>My Account</span>
+        </button>
       </div>
 
       <form onSubmit={handleSave} className="space-y-4">
         {/* Tab 1: Business Identity */}
-        {activeTab === 'BIZ' && (
+        {isAdmin && activeTab === 'BIZ' && (
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
@@ -297,7 +311,7 @@ export function SettingsAndBackup({
         )}
 
         {/* Tab 2: Bank & UPI Details */}
-        {activeTab === 'BANK' && (
+        {isAdmin && activeTab === 'BANK' && (
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-3">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 border-b border-slate-100 pb-2">
               Bank Account & UPI Payment Details
@@ -363,7 +377,7 @@ export function SettingsAndBackup({
         )}
 
         {/* Tab 3: Terms & Numbering & Taxes */}
-        {activeTab === 'TERMS' && (
+        {isAdmin && activeTab === 'TERMS' && (
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-4">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 border-b border-slate-100 pb-2">
               Numbering Formats, Taxes & Terms
@@ -447,8 +461,46 @@ export function SettingsAndBackup({
           </div>
         )}
 
+        {/* Personal account security — available to every signed-in partner */}
+        {activeTab === 'ACCOUNT' && (
+          <section className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-4">
+            <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+              <KeyRound size={18} className="text-indigo-600" />
+              <div><h3 className="text-sm font-extrabold text-slate-800">My Account & Security</h3>
+              <p className="text-xs text-slate-500">Change only your own Addimprez login password.</p></div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">New password</label>
+              <input type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} minLength={10} maxLength={72} placeholder="At least 10 characters" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">Confirm new password</label>
+              <input type="password" autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} minLength={10} maxLength={72} placeholder="Enter the new password again" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            {passwordError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-xs font-semibold text-red-700">{passwordError}</p>}
+            {passwordMessage && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-xs font-semibold text-emerald-700">{passwordMessage}</p>}
+            <button type="button" disabled={passwordBusy || newPassword.length < 10 || newPassword.length > 72 || newPassword !== confirmPassword} onClick={async () => {
+              setPasswordError(''); setPasswordMessage('');
+              if (newPassword.length < 10 || newPassword.length > 72) { setPasswordError('Use a password between 10 and 72 characters.'); return; }
+              if (newPassword !== confirmPassword) { setPasswordError('The passwords do not match.'); return; }
+              setPasswordBusy(true);
+              try {
+                const { error } = await supabase.auth.updateUser({ password: newPassword });
+                if (error) throw error;
+                setNewPassword(''); setConfirmPassword('');
+                setPasswordMessage('Your password has been updated successfully. Use the new password next time you sign in.');
+              } catch (error) {
+                setPasswordError(error instanceof Error ? error.message : 'Unable to update your password. Please try again.');
+              } finally { setPasswordBusy(false); }
+            }} className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50">
+              {passwordBusy ? 'Updating password…' : 'Update my password'}
+            </button>
+            <p className="text-[11px] text-slate-500">Your password is updated securely through Supabase Authentication. Other partners' passwords are not affected.</p>
+          </section>
+        )}
+
         {/* Tab 4: Backup & Restore */}
-        {activeTab === 'DATA' && (
+        {isAdmin && activeTab === 'DATA' && (
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-4">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 border-b border-slate-100 pb-2">
               Database Export & Backup / Restore
@@ -509,7 +561,7 @@ export function SettingsAndBackup({
         )}
 
         {/* Save Settings Trigger Button (if not on DATA tab) */}
-        {activeTab !== 'DATA' && (
+        {isAdmin && activeTab !== 'DATA' && activeTab !== 'ACCOUNT' && (
           <div className="flex justify-end pt-2">
             <button
               type="submit"
