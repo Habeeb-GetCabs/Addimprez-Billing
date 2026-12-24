@@ -130,7 +130,7 @@ export default function App() {
       advancePaid: 0,
       balanceDue: 0,
       payments: [],
-      termsAndConditions: settings.termsAndConditions,
+      termsAndConditions: [],
       status: 'Draft',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()

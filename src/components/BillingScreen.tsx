@@ -174,6 +174,14 @@ export function BillingScreen({
   const [paymentReference, setPaymentReference] = useState<string>(
     initialDocument?.payments?.[0]?.reference || ''
   );
+  // Order-specific Terms & Conditions (blank by default — user writes per order)
+  const [termsText, setTermsText] = useState<string>(() => {
+    const existing = initialDocument?.termsAndConditions;
+    if (existing && existing.length > 0) {
+      return existing.join('\n');
+    }
+    return '';
+  });
 
   // Validation errors
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -481,7 +489,10 @@ export function BillingScreen({
           reference: paymentReference
         }
       ] : (initialDocument?.payments || []),
-      termsAndConditions: initialDocument?.termsAndConditions || settings.termsAndConditions,
+      termsAndConditions: termsText
+        .split('\n')
+        .map(line => line.trim())
+        .filter(line => line.length > 0),
       status: isPaid ? 'Paid' : (advancePaid > 0 ? 'Partial' : 'Draft'),
       createdAt: initialDocument?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString()
@@ -1610,6 +1621,35 @@ export function BillingScreen({
             />
           </div>
         )}
+
+        {/* Order-Specific Terms & Conditions (Starts Blank) */}
+        <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="order-terms-textarea"
+              className="text-[11px] font-bold text-slate-700 uppercase tracking-wider"
+            >
+              Terms &amp; Conditions (Optional)
+            </label>
+            {termsText.trim() && (
+              <button
+                type="button"
+                onClick={() => setTermsText('')}
+                className="text-[10px] font-semibold text-rose-500 hover:text-rose-700 cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <textarea
+            id="order-terms-textarea"
+            rows={3}
+            value={termsText}
+            onChange={e => setTermsText(e.target.value)}
+            placeholder="Write terms & conditions for this order (one per line). Appears at the bottom of the page if filled."
+            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
       </div>
 
       {/* Floating Bottom Action Bar */}

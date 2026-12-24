@@ -193,129 +193,129 @@ export function generateBillPdf(
   }
 
   // Far Right: Tri-color slanted title badge + Date & Bill No
-  const badgeW = 42;
-  const badgeH = 7.4;
+  const badgeW = 45;
+  const badgeH = 8.0;
   const badgeX = rightEdge - badgeW;
-  const badgeY = y + 1;
+  const badgeY = y + 0.8;
 
   // Red segment
   pdf.setFillColor(red[0], red[1], red[2]);
-  pdf.rect(badgeX, badgeY, 7.5, badgeH, 'F');
+  pdf.rect(badgeX, badgeY, 8.0, badgeH, 'F');
   // Blue center segment
   pdf.setFillColor(blue[0], blue[1], blue[2]);
-  pdf.triangle(badgeX + 7.5, badgeY, badgeX + 34.5, badgeY, badgeX + 7.5, badgeY + badgeH, 'F');
-  pdf.triangle(badgeX + 34.5, badgeY, badgeX + 30.2, badgeY + badgeH, badgeX + 7.5, badgeY + badgeH, 'F');
+  pdf.triangle(badgeX + 8.0, badgeY, badgeX + 37.0, badgeY, badgeX + 8.0, badgeY + badgeH, 'F');
+  pdf.triangle(badgeX + 37.0, badgeY, badgeX + 32.5, badgeY + badgeH, badgeX + 8.0, badgeY + badgeH, 'F');
   // Yellow right segment with crisp diagonal white gap
   pdf.setFillColor(yellow[0], yellow[1], yellow[2]);
-  pdf.triangle(badgeX + 35.8, badgeY, badgeX + badgeW, badgeY, badgeX + 31.5, badgeY + badgeH, 'F');
-  pdf.triangle(badgeX + badgeW, badgeY, badgeX + badgeW, badgeY + badgeH, badgeX + 31.5, badgeY + badgeH, 'F');
+  pdf.triangle(badgeX + 38.4, badgeY, badgeX + badgeW, badgeY, badgeX + 33.9, badgeY + badgeH, 'F');
+  pdf.triangle(badgeX + badgeW, badgeY, badgeX + badgeW, badgeY + badgeH, badgeX + 33.9, badgeY + badgeH, 'F');
 
   // Badge Title Text
   pdf.setTextColor(255, 255, 255);
   pdf.setFont(fontFamily, 'bold');
-  pdf.setFontSize(12);
-  pdf.text(badgeTitle, badgeX + badgeW / 2, badgeY + 5.2, { align: 'center' });
+  pdf.setFontSize(13);
+  pdf.text(badgeTitle, badgeX + badgeW / 2, badgeY + 5.7, { align: 'center' });
 
   // Date & Bill No dotted lines below badge
   pdf.setTextColor(dark[0], dark[1], dark[2]);
-  pdf.setFontSize(8.2);
+  pdf.setFontSize(9.5);
   const metaLabelX = badgeX;
-  const metaValStartX = badgeX + 12.5;
+  const metaValStartX = badgeX + 14.5;
   const dateStr = formatLetterpadDate(doc.date) || '';
 
   // Date row
   pdf.setFont(fontFamily, 'normal');
-  pdf.text('Date', metaLabelX, badgeY + 14.5);
+  pdf.text('Date', metaLabelX, badgeY + 15.2);
   pdf.setFont(fontFamily, 'bold');
-  pdf.text(':', metaLabelX + 10, badgeY + 14.5);
-  drawDottedLine(pdf, metaValStartX, rightEdge, badgeY + 15.2);
+  pdf.text(':', metaLabelX + 11.8, badgeY + 15.2);
+  drawDottedLine(pdf, metaValStartX, rightEdge, badgeY + 16.0);
   if (dateStr) {
     pdf.setFont(fontFamily, 'bold');
-    pdf.text(dateStr, (metaValStartX + rightEdge) / 2, badgeY + 14.0, { align: 'center' });
+    pdf.text(dateStr, (metaValStartX + rightEdge) / 2, badgeY + 14.6, { align: 'center' });
   }
 
   // Bill No row
   pdf.setFont(fontFamily, 'normal');
-  pdf.text('Bill No', metaLabelX, badgeY + 21.0);
+  pdf.text('Bill No', metaLabelX, badgeY + 22.0);
   pdf.setFont(fontFamily, 'bold');
-  pdf.text(':', metaLabelX + 10, badgeY + 21.0);
-  drawDottedLine(pdf, metaValStartX, rightEdge, badgeY + 21.7);
+  pdf.text(':', metaLabelX + 11.8, badgeY + 22.0);
+  drawDottedLine(pdf, metaValStartX, rightEdge, badgeY + 22.8);
   if (doc.documentNumber) {
     pdf.setFont(fontFamily, 'bold');
-    pdf.text(doc.documentNumber, (metaValStartX + rightEdge) / 2, badgeY + 20.5, { align: 'center' });
+    pdf.text(doc.documentNumber, (metaValStartX + rightEdge) / 2, badgeY + 21.4, { align: 'center' });
   }
 
   // Middle-Right: Contact Info Stack with authentic original PNG icons
-  const iconSize = 3.8;
-  const iconX = badgeX - 9.7;
+  const iconSize = 4.1;
+  const iconX = badgeX - 9.0;
   const textRightX = iconX - 1.8;
 
   pdf.setTextColor(dark[0], dark[1], dark[2]);
   pdf.setFont(fontFamily, 'normal');
-  pdf.setFontSize(7.5);
+  pdf.setFontSize(8.5);
   pdf.text(contactPerson, textRightX, y + 3.2, { align: 'right' });
 
   // Phone row (Blue square + original handset icon)
   pdf.setFont(fontFamily, 'bold');
-  pdf.setFontSize(8.2);
-  pdf.text(phoneNumber, textRightX, y + 7.6, { align: 'right' });
-  pdf.addImage(ADDIMPREZ_ICON_PHONE_BASE64, 'PNG', iconX, y + 4.7, iconSize, iconSize);
+  pdf.setFontSize(9.4);
+  pdf.text(phoneNumber, textRightX, y + 8.0, { align: 'right' });
+  pdf.addImage(ADDIMPREZ_ICON_PHONE_BASE64, 'PNG', iconX, y + 4.8, iconSize, iconSize);
 
   // Email row (Yellow square + original envelope icon)
   pdf.setTextColor(dark[0], dark[1], dark[2]);
   pdf.setFont(fontFamily, 'normal');
-  pdf.setFontSize(7.5);
-  pdf.text(emailAddress, textRightX, y + 12.1, { align: 'right' });
-  pdf.addImage(ADDIMPREZ_ICON_MAIL_BASE64, 'PNG', iconX, y + 9.2, iconSize, iconSize);
+  pdf.setFontSize(8.5);
+  pdf.text(emailAddress, textRightX, y + 12.8, { align: 'right' });
+  pdf.addImage(ADDIMPREZ_ICON_MAIL_BASE64, 'PNG', iconX, y + 9.6, iconSize, iconSize);
 
   // Instagram row (Red square + original Instagram camera icon)
   pdf.setTextColor(dark[0], dark[1], dark[2]);
   pdf.setFont(fontFamily, 'normal');
-  pdf.setFontSize(7.5);
-  pdf.text(instagramHandle, textRightX, y + 16.5, { align: 'right' });
-  pdf.addImage(ADDIMPREZ_ICON_INSTAGRAM_BASE64, 'PNG', iconX, y + 13.7, iconSize, iconSize);
+  pdf.setFontSize(8.5);
+  pdf.text(instagramHandle, textRightX, y + 17.6, { align: 'right' });
+  pdf.addImage(ADDIMPREZ_ICON_INSTAGRAM_BASE64, 'PNG', iconX, y + 14.4, iconSize, iconSize);
 
   // Address row (Dark square + original location pin icon)
   pdf.setTextColor(dark[0], dark[1], dark[2]);
   pdf.setFont(fontFamily, 'normal');
-  pdf.setFontSize(7.3);
-  pdf.text(addressLine1, textRightX, y + 20.6, { align: 'right' });
+  pdf.setFontSize(8.2);
+  pdf.text(addressLine1, textRightX, y + 22.0, { align: 'right' });
   if (addressLine2) {
-    pdf.text(addressLine2, textRightX, y + 23.8, { align: 'right' });
+    pdf.text(addressLine2, textRightX, y + 25.5, { align: 'right' });
   }
-  pdf.addImage(ADDIMPREZ_ICON_LOCATION_BASE64, 'PNG', iconX, y + 18.8, iconSize, iconSize);
+  pdf.addImage(ADDIMPREZ_ICON_LOCATION_BASE64, 'PNG', iconX, y + 19.6, iconSize, iconSize);
 
-  y += 28;
+  y += 29.5;
 
   // ===================== 2. 4-COLOR HORIZONTAL DIVIDER BAR =====================
   const segW = contentWidth / 4;
   pdf.setFillColor(red[0], red[1], red[2]);
-  pdf.rect(margin, y, segW, 0.8, 'F');
+  pdf.rect(margin, y, segW, 0.85, 'F');
   pdf.setFillColor(blue[0], blue[1], blue[2]);
-  pdf.rect(margin + segW, y, segW, 0.8, 'F');
+  pdf.rect(margin + segW, y, segW, 0.85, 'F');
   pdf.setFillColor(yellow[0], yellow[1], yellow[2]);
-  pdf.rect(margin + segW * 2, y, segW, 0.8, 'F');
+  pdf.rect(margin + segW * 2, y, segW, 0.85, 'F');
   pdf.setFillColor(dark[0], dark[1], dark[2]);
-  pdf.rect(margin + segW * 3, y, segW, 0.8, 'F');
+  pdf.rect(margin + segW * 3, y, segW, 0.85, 'F');
 
-  y += 14;
+  y += 13;
 
   // ===================== 3. CONSIGNEE M/s LINE =====================
   pdf.setTextColor(dark[0], dark[1], dark[2]);
   pdf.setFont(fontFamily, 'bold');
-  pdf.setFontSize(9.5);
+  pdf.setFontSize(10.8);
   pdf.text('Consignee M/s', margin, y);
-  const nameStartX = margin + 27;
-  drawDottedLine(pdf, nameStartX, rightEdge, y + 0.6, 1.25);
+  const nameStartX = margin + 30.5;
+  drawDottedLine(pdf, nameStartX, rightEdge, y + 0.7, 1.25);
   if (doc.customerName) {
     pdf.setFont(fontFamily, 'bold');
-    pdf.setFontSize(12);
+    pdf.setFontSize(13.5);
     pdf.text(doc.customerName, nameStartX + 3, y - 0.8);
   }
-  y += 4.5;
+  y += 5;
   if (doc.customerMobile || doc.customerAddress || (doc.gstEnabled && doc.customerGst)) {
     pdf.setFont(fontFamily, 'normal');
-    pdf.setFontSize(7.2);
+    pdf.setFontSize(8.3);
     pdf.setTextColor(95, 95, 100);
     const metaParts: string[] = [];
     if (doc.customerMobile) metaParts.push(`Ph: ${doc.customerMobile}`);
@@ -343,9 +343,27 @@ export function generateBillPdf(
     cx += cW[i];
   }
 
-  const tableHeaderH = 9.5;
-  const rowH = 9.2;
+  const tableHeaderH = 10.5;
+  const rowH = 9.8;
   const tableStartY = y;
+
+  // Active order-specific Terms & Conditions (empty by default; only rendered if user entered lines)
+  const activeTerms = (doc.termsAndConditions || [])
+    .map(t => t.trim())
+    .filter(t => t.length > 0);
+
+  // Pre-measure Terms & Conditions height so we can trim filler blank rows cleanly when needed
+  const termsLineH = 4.4;
+  let termsWrappedLines: string[] = [];
+  if (activeTerms.length > 0) {
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(8.8);
+    activeTerms.forEach((line, idx) => {
+      const wrapped = pdf.splitTextToSize(`${idx + 1}. ${line}`, contentWidth - 2) as string[];
+      termsWrappedLines.push(...wrapped);
+    });
+  }
+  const termsBlockH = termsWrappedLines.length > 0 ? 7 + termsWrappedLines.length * termsLineH : 0;
 
   // Prepare rows
   const rows: { sno: string; desc: string; hsn: string; sqft: string; qty: string; price: string; amount: string }[] = [];
@@ -394,8 +412,21 @@ export function generateBillPdf(
     });
   }
 
-  const minRows = hasGst ? 11 : 12;
-  const totalDataRows = Math.max(rows.length, minRows);
+  // Reserve space cleanly for footer, optional terms, and GST/discount rows
+  const footerBaseY = pageHeight - 11;
+  const collageW = 58;
+  const collageH = 29; // maintains 342x171 aspect ratio
+  const footerTopY = footerBaseY - collageH - 2;
+  const extraAfterRowsH =
+    (hasDiscount ? 9.0 : 0) +
+    (hasGst ? 18.8 : 0) +
+    13.5 +
+    (isCashBill || isInvoice ? 26 : 0) +
+    (termsBlockH > 0 ? termsBlockH + 6 : 0);
+  const maxBodyHeight = Math.max(rowH * 6, footerTopY - (tableStartY + tableHeaderH) - extraAfterRowsH - 4);
+  const baseMinRows = hasGst ? 10 : 11;
+  const dynamicMinRows = Math.max(6, Math.min(baseMinRows, Math.floor(maxBodyHeight / rowH)));
+  const totalDataRows = Math.max(rows.length, dynamicMinRows);
   const bodyHeight = totalDataRows * rowH;
 
   // Draw Centered Light Watermark inside Table Body FIRST so text and gridlines sit cleanly on top
@@ -418,7 +449,7 @@ export function generateBillPdf(
 
   pdf.setTextColor(dark[0], dark[1], dark[2]);
   pdf.setFont(fontFamily, 'bold');
-  pdf.setFontSize(8.8);
+  pdf.setFontSize(10);
 
   const headers = hasGst
     ? ['S.No.', 'Description of Goods', 'HSN', 'Total Sqft', 'Qty', 'Price', 'Amount']
@@ -426,12 +457,22 @@ export function generateBillPdf(
 
   for (let i = 0; i < cW.length; i++) {
     pdf.rect(colX[i], y, cW[i], tableHeaderH, 'S');
-    pdf.text(headers[i], colX[i] + cW[i] / 2, y + 6.0, { align: 'center' });
+    pdf.text(headers[i], colX[i] + cW[i] / 2, y + 6.8, { align: 'center' });
   }
   y += tableHeaderH;
 
+  // Helper to clip text strictly inside column width at the larger font size
+  const fitText = (text: string, maxWidth: number): string => {
+    if (pdf.getTextWidth(text) <= maxWidth) return text;
+    let out = text;
+    while (out.length > 3 && pdf.getTextWidth(out + '..') > maxWidth) {
+      out = out.slice(0, -1);
+    }
+    return out + '..';
+  };
+
   // Draw Data + Blank Filler Rows
-  pdf.setFontSize(8.6);
+  pdf.setFontSize(9.8);
   for (let r = 0; r < totalDataRows; r++) {
     // Draw horizontal/vertical cell borders (no fill so watermark remains visible!)
     for (let i = 0; i < cW.length; i++) {
@@ -444,24 +485,22 @@ export function generateBillPdf(
       pdf.setFont(fontFamily, 'bold');
 
       if (hasGst) {
-        pdf.text(row.sno, colX[0] + cW[0] / 2, y + 5.7, { align: 'center' });
-        const dTxt = row.desc.length > 40 ? row.desc.substring(0, 38) + '..' : row.desc;
-        pdf.text(dTxt, colX[1] + 2.5, y + 5.7);
+        pdf.text(row.sno, colX[0] + cW[0] / 2, y + 6.2, { align: 'center' });
+        pdf.text(fitText(row.desc, cW[1] - 4.5), colX[1] + 2.5, y + 6.2);
         pdf.setFont(fontFamily, 'normal');
-        pdf.text(row.hsn, colX[2] + cW[2] / 2, y + 5.7, { align: 'center' });
+        pdf.text(row.hsn, colX[2] + cW[2] / 2, y + 6.2, { align: 'center' });
         pdf.setFont(fontFamily, 'bold');
-        pdf.text(row.sqft, colX[3] + cW[3] / 2, y + 5.7, { align: 'center' });
-        pdf.text(row.qty, colX[4] + cW[4] / 2, y + 5.7, { align: 'center' });
-        pdf.text(row.price, colX[5] + cW[5] / 2, y + 5.7, { align: 'center' });
-        pdf.text(row.amount, colX[6] + cW[6] - 3, y + 5.7, { align: 'right' });
+        pdf.text(row.sqft, colX[3] + cW[3] / 2, y + 6.2, { align: 'center' });
+        pdf.text(row.qty, colX[4] + cW[4] / 2, y + 6.2, { align: 'center' });
+        pdf.text(row.price, colX[5] + cW[5] / 2, y + 6.2, { align: 'center' });
+        pdf.text(row.amount, colX[6] + cW[6] - 3, y + 6.2, { align: 'right' });
       } else {
-        pdf.text(row.sno, colX[0] + cW[0] / 2, y + 5.7, { align: 'center' });
-        const dTxt = row.desc.length > 44 ? row.desc.substring(0, 42) + '..' : row.desc;
-        pdf.text(dTxt, colX[1] + 2.8, y + 5.7);
-        pdf.text(row.sqft, colX[2] + cW[2] / 2, y + 5.7, { align: 'center' });
-        pdf.text(row.qty, colX[3] + cW[3] / 2, y + 5.7, { align: 'center' });
-        pdf.text(row.price, colX[4] + cW[4] / 2, y + 5.7, { align: 'center' });
-        pdf.text(row.amount, colX[5] + cW[5] - 3, y + 5.7, { align: 'right' });
+        pdf.text(row.sno, colX[0] + cW[0] / 2, y + 6.2, { align: 'center' });
+        pdf.text(fitText(row.desc, cW[1] - 5), colX[1] + 2.8, y + 6.2);
+        pdf.text(row.sqft, colX[2] + cW[2] / 2, y + 6.2, { align: 'center' });
+        pdf.text(row.qty, colX[3] + cW[3] / 2, y + 6.2, { align: 'center' });
+        pdf.text(row.price, colX[4] + cW[4] / 2, y + 6.2, { align: 'center' });
+        pdf.text(row.amount, colX[5] + cW[5] - 3, y + 6.2, { align: 'right' });
       }
     }
     y += rowH;
@@ -469,22 +508,22 @@ export function generateBillPdf(
 
   // Optional Discount Row inside Table
   if (hasDiscount) {
-    const dRowH = 8.5;
+    const dRowH = 9.0;
     for (let i = 0; i < cW.length; i++) {
       pdf.rect(colX[i], y, cW[i], dRowH, 'S');
     }
     const labelCol = cW.length - 2;
     const amtCol = cW.length - 1;
     pdf.setFont(fontFamily, 'bold');
-    pdf.setFontSize(8.2);
-    pdf.text('Discount', colX[labelCol] + cW[labelCol] / 2, y + 5.5, { align: 'center' });
-    pdf.text(`-${formatIndianNumber(doc.discountAmount)}`, colX[amtCol] + cW[amtCol] - 3, y + 5.5, { align: 'right' });
+    pdf.setFontSize(9.3);
+    pdf.text('Discount', colX[labelCol] + cW[labelCol] / 2, y + 5.9, { align: 'center' });
+    pdf.text(`-${formatIndianNumber(doc.discountAmount)}`, colX[amtCol] + cW[amtCol] - 3, y + 5.9, { align: 'right' });
     y += dRowH;
   }
 
   // GST Rows (CGST / SGST) matching Quotation reference template
   if (hasGst) {
-    const gstRowH = 8.8;
+    const gstRowH = 9.4;
     const labelCol = cW.length - 2;
     const amtCol = cW.length - 1;
     const halfGstAmt = formatIndianNumber(doc.gstAmount ? doc.gstAmount / 2 : 0);
@@ -494,9 +533,9 @@ export function generateBillPdf(
       pdf.rect(colX[i], y, cW[i], gstRowH, 'S');
     }
     pdf.setFont(fontFamily, 'bold');
-    pdf.setFontSize(8.5);
-    pdf.text(`CGST (${halfGstPct}%)`, colX[labelCol] + cW[labelCol] / 2, y + 5.6, { align: 'center' });
-    pdf.text(halfGstAmt, colX[amtCol] + cW[amtCol] - 3, y + 5.6, { align: 'right' });
+    pdf.setFontSize(9.3);
+    pdf.text(`CGST (${halfGstPct}%)`, colX[labelCol] + cW[labelCol] / 2, y + 6.1, { align: 'center' });
+    pdf.text(halfGstAmt, colX[amtCol] + cW[amtCol] - 3, y + 6.1, { align: 'right' });
     y += gstRowH;
 
     // SGST
@@ -504,14 +543,14 @@ export function generateBillPdf(
       pdf.rect(colX[i], y, cW[i], gstRowH, 'S');
     }
     pdf.setFont(fontFamily, 'bold');
-    pdf.setFontSize(8.5);
-    pdf.text(`SGST (${halfGstPct}%)`, colX[labelCol] + cW[labelCol] / 2, y + 5.6, { align: 'center' });
-    pdf.text(halfGstAmt, colX[amtCol] + cW[amtCol] - 3, y + 5.6, { align: 'right' });
+    pdf.setFontSize(9.3);
+    pdf.text(`SGST (${halfGstPct}%)`, colX[labelCol] + cW[labelCol] / 2, y + 6.1, { align: 'center' });
+    pdf.text(halfGstAmt, colX[amtCol] + cW[amtCol] - 3, y + 6.1, { align: 'right' });
     y += gstRowH;
   }
 
   // Grand Total Row Inside Table
-  const totalRowH = 12.5;
+  const totalRowH = 13.5;
   const lastIdx = cW.length - 1;
   const leftSpanW = contentWidth - cW[lastIdx];
   pdf.rect(margin, y, leftSpanW, totalRowH, 'S');
@@ -519,31 +558,32 @@ export function generateBillPdf(
 
   pdf.setTextColor(dark[0], dark[1], dark[2]);
   pdf.setFont(fontFamily, 'bold');
-  pdf.setFontSize(10.5);
-  pdf.text('Total', colX[lastIdx] - 5, y + 7.8, { align: 'right' });
+  pdf.setFontSize(12);
+  pdf.text('Total', colX[lastIdx] - 5, y + 8.5, { align: 'right' });
 
-  pdf.setFontSize(15.5);
-  pdf.text(`${formatIndianNumber(doc.grandTotal)}/-`, colX[lastIdx] + cW[lastIdx] / 2, y + 8.3, {
+  pdf.setFontSize(17);
+  pdf.text(`${formatIndianNumber(doc.grandTotal)}/-`, colX[lastIdx] + cW[lastIdx] / 2, y + 9.0, {
     align: 'center',
   });
   y += totalRowH;
 
   // ===================== 5. AMOUNT IN WORDS & FOR ADDIMPREZ =====================
   if (isCashBill || isInvoice) {
-    y += 10;
+    y += 10.5;
     pdf.setFont(fontFamily, 'bold');
-    pdf.setFontSize(9.2);
+    pdf.setFontSize(10.5);
     pdf.setTextColor(dark[0], dark[1], dark[2]);
     pdf.text('Amount In Words', margin, y);
-    drawDottedLine(pdf, margin + 30, rightEdge, y + 0.6, 1.25);
+    drawDottedLine(pdf, margin + 33.5, rightEdge, y + 0.7, 1.25);
 
     pdf.setFont(fontFamily, 'normal');
-    pdf.setFontSize(8.5);
-    pdf.text(numberToIndianWords(doc.grandTotal), margin + 33, y - 0.8);
+    pdf.setFontSize(9.6);
+    const wordsText = fitText(numberToIndianWords(doc.grandTotal), rightEdge - (margin + 36));
+    pdf.text(wordsText, margin + 36, y - 0.8);
 
-    y += 12;
+    y += 12.5;
     pdf.setFont(fontFamily, 'normal');
-    pdf.setFontSize(13.5);
+    pdf.setFontSize(15);
     const forText = 'For ';
     const brandText = 'addimprez';
     pdf.setFont(fontFamily, 'bold');
@@ -558,9 +598,10 @@ export function generateBillPdf(
     try {
       const imgWidth = 65;
       const imgHeight = 32;
-      if (y + imgHeight + 8 < pageHeight - 40) {
+      const bottomLimit = termsBlockH > 0 ? footerTopY - termsBlockH - 6 : footerTopY - 4;
+      if (y + imgHeight + 8 < bottomLimit) {
         y += 6;
-        pdf.setFontSize(7);
+        pdf.setFontSize(7.8);
         pdf.setFont(fontFamily, 'bold');
         pdf.setTextColor(100, 100, 100);
         pdf.text('DESIGN REFERENCE & PRODUCT SHOWCASE:', margin, y + 2.5);
@@ -571,10 +612,31 @@ export function generateBillPdf(
     }
   }
 
+  // ===================== 5.8 ORDER-SPECIFIC TERMS & CONDITIONS (Bottom of page, above footer) =====================
+  if (termsWrappedLines.length > 0) {
+    const preferredTermsStartY = footerTopY - termsBlockH - 3;
+    const termsStartY = Math.max(y + 5, preferredTermsStartY);
+
+    pdf.setDrawColor(borderGrey[0], borderGrey[1], borderGrey[2]);
+    pdf.setLineWidth(0.25);
+    pdf.line(margin, termsStartY, rightEdge, termsStartY);
+
+    pdf.setTextColor(dark[0], dark[1], dark[2]);
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(9.5);
+    pdf.text('TERMS & CONDITIONS', margin, termsStartY + 4.8);
+
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(8.8);
+    let ty = termsStartY + 9.2;
+    for (const wLine of termsWrappedLines) {
+      if (ty > footerTopY - 1.5) break;
+      pdf.text(wLine, margin, ty);
+      ty += termsLineH;
+    }
+  }
+
   // ===================== 6. BOTTOM FOOTER (Collage + Grey Services Bar) =====================
-  const footerBaseY = pageHeight - 11;
-  const collageW = 58;
-  const collageH = 29; // maintains 342x171 aspect ratio
   try {
     pdf.addImage(ADDIMPREZ_FOOTER_GRAPHIC_BASE64, 'PNG', margin, footerBaseY - collageH + 1, collageW, collageH);
   } catch {
@@ -583,18 +645,18 @@ export function generateBillPdf(
 
   const barX = margin + collageW + 4;
   const barW = rightEdge - barX;
-  const barH = 7;
+  const barH = 8;
   const barY = footerBaseY - barH - 2;
   pdf.setFillColor(footerGrey[0], footerGrey[1], footerGrey[2]);
   pdf.rect(barX, barY, barW, barH, 'F');
 
   pdf.setTextColor(dark[0], dark[1], dark[2]);
   pdf.setFont(fontFamily, 'bold');
-  pdf.setFontSize(7.6);
+  pdf.setFontSize(8.5);
   pdf.text(
     'Designing | Printing | Branding | Led Sign | Stickers | Cards | Stamps',
     barX + barW / 2,
-    barY + 4.7,
+    barY + 5.2,
     { align: 'center' }
   );
 

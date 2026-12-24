@@ -88,6 +88,9 @@ export const LetterpadBillView: React.FC<LetterpadBillViewProps> = ({
   const hasGst = doc.gstEnabled;
   const hasDiscount = (doc.discountAmount || 0) > 0;
   const halfGstPct = doc.gstPercentage ? doc.gstPercentage / 2 : 9;
+  const activeTerms = (doc.termsAndConditions || [])
+    .map(t => t.trim())
+    .filter(t => t.length > 0);
 
   // Build table rows from items + additional charges
   type RowData = {
@@ -516,22 +519,41 @@ export const LetterpadBillView: React.FC<LetterpadBillViewProps> = ({
         )}
       </div>
 
-      {/* ==================== 7. BOTTOM FOOTER (Collage + Service Bar) ==================== */}
-      <div className="relative z-10 mt-6 pt-2 flex items-end gap-3 sm:gap-4">
-        {/* Left: Printing Products Collage extracted from uploaded template */}
-        <div className="w-[34%] max-w-[235px] shrink-0">
-          <img
-            src={footerGraphicSrc}
-            alt="Designing, Printing, Branding, Signages"
-            className="w-full h-auto object-contain select-none"
-          />
-        </div>
+      {/* ==================== 7. BOTTOM TERMS & CONDITIONS + FOOTER ==================== */}
+      <div className="relative z-10 mt-auto pt-4 space-y-3">
+        {/* Order-specific Terms & Conditions anchored at bottom of page (only shown if entered) */}
+        {activeTerms.length > 0 && (
+          <div className="border-t border-[#d6d3d1] pt-2.5">
+            <div className="text-[11px] font-bold text-[#28282a] uppercase tracking-wider mb-1">
+              Terms &amp; Conditions
+            </div>
+            <ul className="space-y-0.5 text-[11px] leading-snug text-[#28282a] font-normal">
+              {activeTerms.map((line, idx) => (
+                <li key={idx} className="flex items-start gap-1.5">
+                  <span className="font-semibold shrink-0">{idx + 1}.</span>
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
-        {/* Right: Solid Grey Services Strip aligned to bottom */}
-        <div className="flex-1 bg-[#e0dcd9] py-2 px-2.5 text-center mb-1">
-          <p className="text-[9.5px] sm:text-[11px] font-extrabold text-[#1e1e1e] tracking-wide whitespace-nowrap">
-            Designing | Printing | Branding | Led Sign | Stickers | Cards | Stamps
-          </p>
+        <div className="flex items-end gap-3 sm:gap-4">
+          {/* Left: Printing Products Collage extracted from uploaded template */}
+          <div className="w-[34%] max-w-[235px] shrink-0">
+            <img
+              src={footerGraphicSrc}
+              alt="Designing, Printing, Branding, Signages"
+              className="w-full h-auto object-contain select-none"
+            />
+          </div>
+
+          {/* Right: Solid Grey Services Strip aligned to bottom */}
+          <div className="flex-1 bg-[#e0dcd9] py-2 px-2.5 text-center mb-1">
+            <p className="text-[9.5px] sm:text-[11px] font-extrabold text-[#1e1e1e] tracking-wide whitespace-nowrap">
+              Designing | Printing | Branding | Led Sign | Stickers | Cards | Stamps
+            </p>
+          </div>
         </div>
       </div>
     </div>

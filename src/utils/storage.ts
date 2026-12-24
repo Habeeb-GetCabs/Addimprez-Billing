@@ -322,11 +322,7 @@ export const SAMPLE_QUOTATION_DOCUMENT: BillDocument = {
   status: 'Sent',
   createdAt: '2026-06-23T10:00:00.000Z',
   updatedAt: '2026-06-23T10:00:00.000Z',
-  termsAndConditions: [
-    '70% Advance Before Work Starts.',
-    'Designing Charge Separate.',
-    'Any Design & Spelling Corrections Is At Customer Risk.',
-  ],
+  termsAndConditions: [],
   payments: [],
 };
 
@@ -377,6 +373,13 @@ export function getBusinessSettings(): BusinessSettings {
     settings.email === 'pixelgraphic.cbe@gmail.com' ||
     (settings.address && settings.address.includes('286, D.B Road'));
 
+  // Clear legacy preloaded default terms so new orders start blank
+  const storedTerms = Array.isArray(settings.termsAndConditions) ? settings.termsAndConditions : [];
+  const isLegacyDefaultTerms = storedTerms.some(t =>
+    t.includes('This Quotation Is Valid For 2021 Only') ||
+    t.includes('60% Advance Before Work Starts.')
+  );
+
   return {
     ...INITIAL_BUSINESS_SETTINGS,
     ...settings,
@@ -387,6 +390,7 @@ export function getBusinessSettings(): BusinessSettings {
     address: isLegacyContact ? INITIAL_BUSINESS_SETTINGS.address : (settings.address || INITIAL_BUSINESS_SETTINGS.address),
     cashBillPrefix: settings.cashBillPrefix !== undefined ? settings.cashBillPrefix : '',
     nextCashBillNumber: settings.nextCashBillNumber || 1,
+    termsAndConditions: isLegacyDefaultTerms ? [] : storedTerms,
     // Official company branding is permanently fixed per user directive:
     businessName: 'addimprez',
     tagline: 'create the dreams...',

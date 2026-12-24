@@ -957,18 +957,5 @@ export const INITIAL_BUSINESS_SETTINGS: BusinessSettings = {
   bankAccountNumber: '38992019482',
   bankIfsc: 'SBIN0004521',
   upiId: '9566664663@upi',
-  termsAndConditions: [
-    'Any Design & Spelling Corrections Is At Customer Risk.',
-    'Incase Of Any Spelling Mistakes Company Is Not Responsible.',
-    'Designing Charge Separate.',
-    'Once The Designing Works Gets Over The Job Will Be Deliver In 1 Or 2 Days.',
-    '60% Advance Before Work Starts.',
-    'After Finishing The Work Balance Payment Need To Be Settled Within A Week.',
-    'Angle Charges Separate.',
-    'Fitting Labor Charges Separate.',
-    'Ladder Or Scuff Folding Charges Separate.',
-    'Transport Charges Separate.',
-    'Amount May Be Varied For Some Critical Works.',
-    'This Quotation Is Valid For 2021 Only. If Any Changes In Rate We Will Intimate you.'
-  ]
+  termsAndConditions: []
 };

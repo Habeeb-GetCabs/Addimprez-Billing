@@ -423,24 +423,25 @@ export function SettingsAndBackup({
               </div>
             </div>
 
-            {/* Default Terms & Conditions */}
+            {/* Optional Default Terms & Conditions */}
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                Terms & Conditions (One per line)
+                Default Terms & Conditions (Optional — leave blank to enter per order)
               </label>
               <textarea
-                rows={6}
+                rows={5}
                 value={formData.termsAndConditions.join('\n')}
+                placeholder="Leave blank to write custom terms for each order inside the billing screen..."
                 onChange={e =>
                   setFormData({
                     ...formData,
                     termsAndConditions: e.target.value.split('\n').filter(t => t.trim().length > 0)
                   })
                 }
-                className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
               />
               <p className="text-[10px] text-slate-400 mt-1">
-                Pre-configured from PDF quotation terms: Advance payment, fitting, angles, design charges, electrical points, etc.
+                No preloaded terms are added automatically. You can type order-specific terms directly when preparing any quotation, cash bill, or invoice.
               </p>
             </div>
           </div>
