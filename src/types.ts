@@ -134,6 +134,7 @@ export interface BillDocument {
   notes?: string;
   createdAt: string;
   updatedAt: string;
+  createdByName?: string;
 }
 
 export interface BusinessSettings {

@@ -395,11 +395,12 @@ export function DocumentListView({
                           {bill.customerName}
                         </h4>
 
-                        <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1">
+                        <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1 flex-wrap">
                           <span className="flex items-center gap-1">
                             <Calendar size={12} />
                             {formatDate(bill.date)}
                           </span>
+                          {bill.createdByName && <span className="font-semibold text-indigo-600">Created by: {bill.createdByName}</span>}
                           {bill.customerMobile && (
                             <span className="flex items-center gap-1">
                               <Phone size={12} />
@@ -634,11 +635,12 @@ export function DocumentListView({
                           {quote.customerName}
                         </h4>
 
-                        <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1">
+                        <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1 flex-wrap">
                           <span className="flex items-center gap-1">
                             <Calendar size={12} />
                             {formatDate(quote.date)}
                           </span>
+                          {quote.createdByName && <span className="font-semibold text-indigo-600">Created by: {quote.createdByName}</span>}
                           {quote.customerMobile && (
                             <span className="flex items-center gap-1">
                               <Phone size={12} />
