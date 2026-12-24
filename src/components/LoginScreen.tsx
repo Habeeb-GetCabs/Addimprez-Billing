@@ -43,8 +43,8 @@ export function LoginScreen({ onAuthenticated }: { onAuthenticated: (membership:
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!/^\d{8,12}$/.test(pin)) {
-      setErrorMessage('Enter your 8–12 digit PIN.');
+    if (pin.length < 8 || pin.length > 72) {
+      setErrorMessage('Enter your password (at least 8 characters).');
       return;
     }
     const staff = STAFF.find(person => person.name === selected);
@@ -80,7 +80,7 @@ export function LoginScreen({ onAuthenticated }: { onAuthenticated: (membership:
           {STAFF.map(person => <option key={person.name} value={person.name}>{person.name}</option>)}
         </select>
         <label className="mt-5 block text-sm font-semibold text-slate-700" htmlFor="staff-pin">Password</label>
-        <input id="staff-pin" type="password" inputMode="numeric" autoComplete="current-password" value={pin} onChange={event => setPin(event.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="Enter your PIN" maxLength={12} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-lg tracking-[0.3em] outline-none focus:border-indigo-500" />
+        <input id="staff-pin" type="password" autoComplete="current-password" value={pin} onChange={event => setPin(event.target.value.slice(0, 72))} placeholder="Enter your password" maxLength={72} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-lg tracking-[0.3em] outline-none focus:border-indigo-500" />
         {errorMessage && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{errorMessage}</p>}
         <button type="submit" disabled={busy || pin.length < 8} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3.5 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
           {busy ? <LoaderCircle className="animate-spin" size={18} /> : <ShieldCheck size={18} />}
