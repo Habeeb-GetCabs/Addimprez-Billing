@@ -40,7 +40,6 @@ import {
   calculateDocumentSummary, 
   formatCurrency 
 } from '../utils/calculations';
-import { } from '../utils/storage';
 
 interface BillingScreenProps {
   initialDocument?: BillDocument | null;
@@ -513,6 +512,10 @@ export function BillingScreen({
   // Validate and submit
   const handleSave = () => {
     setValidationError(null);
+    if (numberLoading || !docNumber) {
+      setValidationError('Please wait while the shared document number is generated.');
+      return;
+    }
 
     if (!customerName.trim()) {
       setValidationError('Please enter customer name or select a customer.');
@@ -1678,10 +1681,11 @@ export function BillingScreen({
           <button
             type="button"
             onClick={handleSave}
+            disabled={numberLoading || !docNumber}
             className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl text-xs font-black shadow-md transition"
           >
             <Save size={16} />
-            <span>Save {docType === 'INVOICE' ? 'Invoice' : docType === 'CASH_BILL' ? 'Cash Bill' : 'Quotation'}</span>
+            <span>{numberLoading ? 'Generating number…' : `Save ${docType === 'INVOICE' ? 'Invoice' : docType === 'CASH_BILL' ? 'Cash Bill' : 'Quotation'}`}</span>
           </button>
         </div>
       </div>
