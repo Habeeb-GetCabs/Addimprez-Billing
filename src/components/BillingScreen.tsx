@@ -40,7 +40,7 @@ import {
   calculateDocumentSummary, 
   formatCurrency 
 } from '../utils/calculations';
-import { generateNextNumber, saveProduct } from '../utils/storage';
+import { } from '../utils/storage';
 
 interface BillingScreenProps {
   initialDocument?: BillDocument | null;
@@ -54,6 +54,7 @@ interface BillingScreenProps {
   onCancel: () => void;
   onAddNewCustomer: (customer: Customer) => void;
   onAddNewProduct?: (product: Product) => void;
+  onAllocateDocumentNumber: (type: DocumentType) => Promise<string>;
 }
 
 const PRESET_ADDITIONAL_CHARGES: { type: AdditionalChargeType; defaultLabel: string }[] = [
@@ -75,7 +76,8 @@ export function BillingScreen({
   onPreviewDocument,
   onCancel,
   onAddNewCustomer,
-  onAddNewProduct
+  onAddNewProduct,
+  onAllocateDocumentNumber
 }: BillingScreenProps) {
   // Document Type: Quotation vs Cash Bill vs Invoice
   const [docType, setDocType] = useState<DocumentType>(
@@ -83,10 +85,24 @@ export function BillingScreen({
   );
 
   // Document Number & Dates
-  const [docNumber, setDocNumber] = useState<string>(() => {
-    if (initialDocument?.documentNumber) return initialDocument.documentNumber;
-    return generateNextNumber(defaultType).documentNumber;
-  });
+  const [docNumber, setDocNumber] = useState<string>(initialDocument?.documentNumber || '');
+  const [numberLoading, setNumberLoading] = useState<boolean>(!initialDocument?.documentNumber);
+
+  useEffect(() => {
+    if (initialDocument?.documentNumber) {
+      setDocNumber(initialDocument.documentNumber);
+      setNumberLoading(false);
+      return;
+    }
+    let active = true;
+    setNumberLoading(true);
+    setDocNumber('');
+    onAllocateDocumentNumber(docType)
+      .then(number => { if (active) setDocNumber(number); })
+      .catch(error => { if (active) setValidationError(error instanceof Error ? error.message : 'Unable to allocate document number.'); })
+      .finally(() => { if (active) setNumberLoading(false); });
+    return () => { active = false; };
+  }, [initialDocument?.id, initialDocument?.documentNumber, docType, onAllocateDocumentNumber]);
 
   const [date, setDate] = useState<string>(() => {
     if (initialDocument?.date) return initialDocument.date.split('T')[0];
@@ -203,10 +219,6 @@ export function BillingScreen({
   const handleDocTypeChange = (newType: DocumentType) => {
     if (newType === docType) return;
     setDocType(newType);
-    if (!initialDocument) {
-      const generated = generateNextNumber(newType);
-      setDocNumber(generated.documentNumber);
-    }
   };
 
   // Handle Customer Selection
@@ -301,7 +313,7 @@ export function BillingScreen({
     const cat = categories.find(c => c.id === newProdCategoryId) || categories[0];
     const rateVal = Number(newProdRate) || 100;
     const newProduct: Product = {
-      id: `prod_${Date.now()}`,
+      id: `prod_${crypto.randomUUID()}`,
       categoryId: cat.id,
       categoryName: cat.name,
       name: newProdName.trim(),
@@ -313,7 +325,6 @@ export function BillingScreen({
       notes: newProdCalcType === 'PACKAGE' ? `1 Pkg = ${newProdPackageSize} flyers` : undefined
     };
 
-    saveProduct(newProduct);
     if (onAddNewProduct) {
       onAddNewProduct(newProduct);
     }
@@ -521,7 +532,7 @@ export function BillingScreen({
       const exists = customers.some(c => c.mobile.replace(/\D/g, '') === customerMobile.replace(/\D/g, ''));
       if (!exists) {
         onAddNewCustomer({
-          id: `cust_${Date.now()}`,
+          id: `cust_${crypto.randomUUID()}`,
           name: customerName.trim(),
           mobile: customerMobile.trim(),
           address: customerAddress.trim(),
