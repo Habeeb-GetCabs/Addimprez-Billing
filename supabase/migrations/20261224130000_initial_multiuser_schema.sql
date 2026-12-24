@@ -161,8 +161,12 @@ create policy "Members can read their businesses" on public.businesses for selec
 using(private.is_business_member(id));
 create policy "Members can read their own membership" on public.business_memberships for select to authenticated
 using(user_id=(select auth.uid()) or private.is_business_admin(business_id));
-create policy "Admins manage memberships" on public.business_memberships for all to authenticated
+create policy "Admins insert memberships" on public.business_memberships for insert to authenticated
+with check(private.is_business_admin(business_id));
+create policy "Admins update memberships" on public.business_memberships for update to authenticated
 using(private.is_business_admin(business_id)) with check(private.is_business_admin(business_id));
+create policy "Admins delete memberships" on public.business_memberships for delete to authenticated
+using(private.is_business_admin(business_id));
 
 create policy "Members read business documents" on public.billing_documents for select to authenticated
 using(private.is_business_member(business_id) and (created_by=(select auth.uid()) or private.is_business_admin(business_id)));
@@ -176,12 +180,20 @@ using(private.is_business_member(business_id) and (created_by=(select auth.uid()
 
 create policy "Members read shared business records" on public.business_records for select to authenticated
 using(private.is_business_member(business_id));
-create policy "Admins manage shared business records" on public.business_records for all to authenticated
+create policy "Admins insert shared records" on public.business_records for insert to authenticated
+with check(private.is_business_admin(business_id));
+create policy "Admins update shared records" on public.business_records for update to authenticated
 using(private.is_business_admin(business_id)) with check(private.is_business_admin(business_id));
+create policy "Admins delete shared records" on public.business_records for delete to authenticated
+using(private.is_business_admin(business_id));
 create policy "Members read business settings" on public.business_settings for select to authenticated
 using(private.is_business_member(business_id));
-create policy "Admins manage business settings" on public.business_settings for all to authenticated
+create policy "Admins insert business settings" on public.business_settings for insert to authenticated
+with check(private.is_business_admin(business_id));
+create policy "Admins update business settings" on public.business_settings for update to authenticated
 using(private.is_business_admin(business_id)) with check(private.is_business_admin(business_id));
+create policy "Admins delete business settings" on public.business_settings for delete to authenticated
+using(private.is_business_admin(business_id));
 create policy "Members read document counters" on public.document_counters for select to authenticated
 using(private.is_business_member(business_id));
 create policy "Members allocate document counters" on public.document_counters for insert to authenticated
