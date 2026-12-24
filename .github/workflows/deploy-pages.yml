@@ -20,6 +20,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: https://oppnbmfviocaalcsfyir.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_XNjZglZYKpSYx3h80GjFYA_2yYMtP9_
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
