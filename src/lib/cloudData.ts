@@ -73,7 +73,9 @@ export async function saveCloudDocument(document: BillDocument, isNew: boolean):
         updated_at: new Date().toISOString(),
       })
       .eq('business_id', ADDIMPREZ_BUSINESS_ID)
-      .eq('id', document.id);
+      .eq('id', document.id)
+      .select('id')
+      .single();
     throwIfError(error);
   }
 }
@@ -82,7 +84,9 @@ export async function deleteCloudDocument(documentId: string): Promise<void> {
   const { error } = await supabase.from('billing_documents')
     .delete()
     .eq('business_id', ADDIMPREZ_BUSINESS_ID)
-    .eq('id', documentId);
+    .eq('id', documentId)
+    .select('id')
+    .single();
   throwIfError(error);
 }
 
