@@ -43,7 +43,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onDestroy() {
+    public void onDestroy() {
         mainHandler.removeCallbacks(restoreBarsFailsafe);
         super.onDestroy();
     }
@@ -84,7 +84,7 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    private final class SystemBarsBridge {
+    public final class SystemBarsBridge {
         @JavascriptInterface
         public void setSplashImmersive(boolean immersive) {
             if (immersive && splashDismissed) {
