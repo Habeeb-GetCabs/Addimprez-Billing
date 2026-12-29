@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main, master, feature/supabase-multiuser-auth ]
+    branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
@@ -46,9 +46,11 @@ jobs:
         run: |
           npm install --legacy-peer-deps
 
+      - name: TypeScript Check
+        run: npm run lint
+
       - name: Build Web Assets
-        run: |
-          npm run build
+        run: npm run build
 
       - name: Sync Capacitor Android
         run: |
