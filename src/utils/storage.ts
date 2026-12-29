@@ -122,12 +122,7 @@ export const SAMPLE_CUSTOMERS: Customer[] = [
 ];
 
 export function getCustomers(): Customer[] {
-  const customers = getStored<Customer[]>(STORAGE_KEYS.CUSTOMERS, []);
-  if (!customers || customers.length === 0) {
-    setStored(STORAGE_KEYS.CUSTOMERS, SAMPLE_CUSTOMERS);
-    return SAMPLE_CUSTOMERS;
-  }
-  return customers;
+  return getStored<Customer[]>(STORAGE_KEYS.CUSTOMERS, []);
 }
 
 export function saveCustomers(customers: Customer[]): void {
@@ -327,17 +322,7 @@ export const SAMPLE_QUOTATION_DOCUMENT: BillDocument = {
 };
 
 export function getDocuments(): BillDocument[] {
-  const docs = getStored<BillDocument[]>(STORAGE_KEYS.DOCUMENTS, []);
-  if (docs.length === 0) {
-    const legacy = getStored<BillDocument[]>('lividus_documents_v1', []);
-    if (legacy.length > 0) {
-      setStored(STORAGE_KEYS.DOCUMENTS, legacy);
-      return legacy;
-    }
-    setStored(STORAGE_KEYS.DOCUMENTS, [SAMPLE_QUOTATION_DOCUMENT]);
-    return [SAMPLE_QUOTATION_DOCUMENT];
-  }
-  return docs;
+  return getStored<BillDocument[]>(STORAGE_KEYS.DOCUMENTS, []);
 }
 
 export function saveDocuments(docs: BillDocument[]): void {
