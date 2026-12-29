@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Keep the app toolbar below Android/iOS status-bar icons in edge-to-edge WebViews. */
+.app-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 @font-face {
   font-family: "Ubuntu";
   src: url("/assets/fonts/Ubuntu-Regular.ttf") format("truetype");
