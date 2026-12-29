@@ -22,6 +22,7 @@ import { DocumentDetailModal } from './components/DocumentDetailModal';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { parseBillFromUrl } from './utils/shareableLink';
 import { SplashIntro, shouldShowSplashIntro } from './components/SplashIntro';
+import { MIGRATED_CUSTOMERS, MIGRATED_DOCUMENTS, MIGRATED_EXTRA_CATEGORIES, MIGRATED_EXTRA_PRODUCTS, MIGRATED_SETTINGS } from './data/offlineMigration';
 
 export default function App() {
   const [showSplash, setShowSplash] = useState<boolean>(() => shouldShowSplashIntro());
@@ -54,6 +55,18 @@ export default function App() {
       const storedProducts = getProducts();
       if (storedCategories.length === 0) saveCategories(INITIAL_CATEGORIES);
       if (storedProducts.length === 0) saveProducts(INITIAL_PRODUCTS);
+      // Import the last cloud snapshot exactly once on this browser/device.
+      if (localStorage.getItem('addimprez_offline_migration_v1') !== 'complete') {
+        saveCategories([...getCategories(), ...MIGRATED_EXTRA_CATEGORIES.filter(item => !getCategories().some(existing => existing.id === item.id))]);
+        saveProducts([...getProducts(), ...MIGRATED_EXTRA_PRODUCTS.filter(item => !getProducts().some(existing => existing.id === item.id))]);
+        if (getCustomers().length === 0) saveCustomers(MIGRATED_CUSTOMERS);
+        if (getDocuments().length === 0) {
+          const importedDocs = MIGRATED_DOCUMENTS.map(doc => ({ ...doc, id: doc.id }));
+          importedDocs.forEach(doc => saveDocument(doc));
+        }
+        saveBusinessSettings({ ...getBusinessSettings(), ...MIGRATED_SETTINGS });
+        localStorage.setItem('addimprez_offline_migration_v1', 'complete');
+      }
       refreshWorkspace();
       setWorkspaceReady(true);
     } catch (error) {
