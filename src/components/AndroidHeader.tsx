@@ -17,7 +17,7 @@ export function AndroidHeader({
   onOpenSettings
 }: AndroidHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 bg-slate-900 text-white shadow-md select-none border-b border-slate-800">
+    <header className="app-header sticky top-0 z-30 bg-slate-900 text-white shadow-md select-none border-b border-slate-800">
       {/* Main App Bar */}
       <div className="flex items-center justify-between px-4 py-2.5">
         <div className="flex items-center gap-2.5 overflow-hidden">
